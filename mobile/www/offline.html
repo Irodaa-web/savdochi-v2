@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Savdochi</title>
+    <style>
+      :root { --bg: #f3f6fb; --text: #0f172a; --muted: #64748b; --accent: #2563eb; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0b1324; --text: #e2e8f0; --muted: #94a3b8; --accent: #60a5fa; } }
+      body { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+      .box { max-width: 320px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+      h1 { font-size: 20px; margin: 8px 0 0; }
+      p { color: var(--muted); margin: 0; line-height: 1.5; }
+      button { margin-top: 8px; height: 44px; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg>
+      <h1>Internet yo‘q</h1>
+      <p>Savdochi’ni ochish uchun internetga ulaning va qaytadan urinib ko‘ring.</p>
+      <button type="button" onclick="location.href='https://savdochi-v2.vercel.app/'">Qayta urinish</button>
+    </div>
+  </body>
+</html>

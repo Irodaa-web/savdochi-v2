@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },
+  // Mobil ilova havolalari (Android App Links, iPhone Universal Links) — API orqali, sozlamalar Vercel'da.
+  async rewrites() {
+    return [
+      { source: "/.well-known/assetlinks.json", destination: "/api/v1/app/assetlinks" },
+      { source: "/.well-known/apple-app-site-association", destination: "/api/v1/app/aasa" },
+    ];
+  },
   images: {
     // Faqat o'zimizning Vercel Blob rasmlari optimizatsiya qilinadi (kichik WebP nusxalar).
     // Boshqa manzillar ProductImage'da optimizatsiyasiz ko'rsatiladi — ochiq proksi bo'lmaydi.

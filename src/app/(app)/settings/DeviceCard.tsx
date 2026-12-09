@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/Card";
 import { useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import { isNativeApp } from "@/lib/nativeApp";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type PushState = "loading" | "unsupported" | "needsInstall" | "denied" | "off" | "on";
@@ -30,8 +31,14 @@ export function DeviceCard() {
   const [installed, setInstalled] = useState(false);
   const [push, setPush] = useState<PushState>("loading");
   const [busy, setBusy] = useState(false);
+  // Mobil ilova ichida: o'rnatish ham, brauzer bildirishnomasi ham kerak emas (ilovaning o'z push'i bor).
+  const [native, setNative] = useState(false);
 
   useEffect(() => {
+    if (isNativeApp()) {
+      setNative(true);
+      return;
+    }
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     setInstalled(standalone);
@@ -84,6 +91,8 @@ export function DeviceCard() {
     setPush("off");
     setBusy(false);
   }
+
+  if (native) return null;
 
   return (
     <div className="flex flex-col gap-4">

@@ -10,6 +10,7 @@ import { ShellProvider } from "@/components/shell/Shell";
 import { BadgesProvider } from "@/components/shell/useBadges";
 import { Aurora } from "@/components/ui/Aurora";
 import { DemoBanner } from "@/components/shell/DemoBanner";
+import { NativeBridge } from "@/components/NativeBridge";
 import { getSessionUser } from "@/lib/auth/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <main className="page-in mx-auto w-full max-w-[1320px] flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-12">{children}</main>
           </div>
           <MobileTabs user={user} />
+          <NativeBridge />
         </ShellProvider>
       </BadgesProvider>
     </div>

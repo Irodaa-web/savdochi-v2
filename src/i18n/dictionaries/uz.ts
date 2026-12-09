@@ -1595,6 +1595,11 @@ const uz = {
     full: "Ko‘pi bilan {n} ta hisob saqlanadi.",
     logoutAll: "Barcha hisoblardan chiqish",
   },
+  app: {
+    updateTitle: "Ilovani yangilang",
+    updateText: "Bu versiya eskirgan. Davom etish uchun ilovaning yangi versiyasini o‘rnating.",
+    updateButton: "Yangilash",
+  },
   demoMode: {
     banner: "Sinov (demo) hisobi: {name}.",
     note: "Bu yerdagi amallar haqiqiy foydalanuvchilarga ko‘rinmaydi.",
