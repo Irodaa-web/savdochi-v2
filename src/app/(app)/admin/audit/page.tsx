@@ -85,6 +85,8 @@ function describe(r: AuditView, t: Dictionary): string {
     }
     case "admin.demo.login":
       return fmt(a.demoLogin, { role: t.roles[d.role === "seller" ? "seller" : "buyer"] });
+    case "pay.plan.online":
+      return fmt(a.planPaidOnline, { plan: t.plans.names[d.plan as "standard" | "premium"] ?? "", n: Number(d.months ?? 0), provider: d.provider === "click" ? "Click" : "Payme" });
     case "admin.ticket.answer":
       return a.ticketAnswered;
     case "admin.plan.approve":

@@ -13,21 +13,25 @@ import { CopyLink } from "@/components/ui/CopyLink";
 import { Gift } from "lucide-react";
 import { CancelPlanRequest, RequestPlan } from "@/components/plans/RequestPlan";
 import { formatAmount } from "@/lib/catalog";
-import { Clock } from "lucide-react";
+import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { planPaymentState, planPayMethods } from "@/server/planPay";
 
 export const metadata = { title: "Tarif" };
 
 /** Kompaniya egasi: joriy tarif, foydalanish va tariflar taqqoslanishi. Xodimlar bu sahifani ko'rmaydi. */
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   const user = await requireUser("seller");
   if (user.staff) redirect("/");
   const locale = await getLocale();
   const t = getDictionary(locale);
   const p = t.plans;
-  const [usage, orders, referral] = await Promise.all([planUsage(user.id), myPlanOrders(user.id), myReferral(user.id)]);
+  const paidId = (await searchParams).paid;
+  const [usage, orders, referral, paidState] = await Promise.all([planUsage(user.id), myPlanOrders(user.id), myReferral(user.id), paidId ? planPaymentState(user.id, paidId) : null]);
+  // Platformaning Payme/Click kalitlari qo'yilgan bo'lsa — tarifni darhol onlayn to'lash mumkin.
+  const methods = planPayMethods();
   const b = t.billing;
   const statusText = { paid: b.statusPaid, rejected: b.statusRejected, pending: b.statusPending, cancelled: b.statusCancelled } as const;
-  const sourceText = { request: b.sourceRequest, admin: b.sourceAdmin, referral: b.sourceReferral, gift: b.sourceGift } as const;
+  const sourceText = { request: b.sourceRequest, admin: b.sourceAdmin, referral: b.sourceReferral, gift: b.sourceGift, online: b.sourceOnline } as const;
   const spec = PLANS[user.plan];
   const left = daysLeft(user);
   const until = user.plan !== "free" && user.subscriptionUntil ? fmt(p.until, { date: formatDateTime(user.subscriptionUntil, locale, false) }) : user.plan !== "free" ? p.unlimited : null;
@@ -87,7 +91,17 @@ export default async function BillingPage() {
         </div>
       )}
 
-      <PlanCards t={t} current={user.plan} footer={(code) => (code === "free" ? null : <RequestPlan plan={code} price={PLANS[code].price} />)} />
+      {paidState && (
+        <div
+          role="status"
+          className={`flex items-start gap-3 rounded-2xl p-4 ring-1 ring-inset ${paidState === "paid" ? "bg-success-soft/70 ring-success/25" : paidState === "cancelled" ? "bg-danger-soft/70 ring-danger/25" : "bg-accent-soft/80 ring-accent/25"}`}
+        >
+          {paidState === "paid" ? <CheckCircle2 size={20} className="shrink-0 text-success" aria-hidden /> : paidState === "cancelled" ? <XCircle size={20} className="shrink-0 text-danger" aria-hidden /> : <Clock size={20} className="shrink-0 text-accent" aria-hidden />}
+          <p className="font-semibold">{paidState === "paid" ? b.paidOk : paidState === "cancelled" ? b.paidCancelled : b.paidWait}</p>
+        </div>
+      )}
+
+      <PlanCards t={t} current={user.plan} footer={(code) => (code === "free" ? null : <RequestPlan plan={code} price={PLANS[code].price} methods={methods} />)} />
 
       {orders.history.length > 0 && (
         <div className="glass-card flex flex-col gap-2 rounded-2xl p-5">
@@ -127,7 +141,7 @@ export default async function BillingPage() {
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h2 className="font-semibold">{p.payTitle}</h2>
-          <p className="text-[14px] text-muted">{p.payManual}</p>
+          <p className="text-[14px] text-muted">{methods.length ? p.payManualOnline : p.payManual}</p>
           <Link href="/help" className="inline-flex w-fit items-center gap-1.5 text-[14px] font-semibold text-accent hover:underline">
             <LifeBuoy size={16} aria-hidden />
             {p.payRequest}

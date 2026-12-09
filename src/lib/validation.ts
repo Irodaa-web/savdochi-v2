@@ -308,6 +308,8 @@ export const planRequestSchema = z.object({
   plan: z.enum(["standard", "premium"]),
   months: z.coerce.number().refine((n) => n === 1 || n === 3 || n === 12, "numberInvalid"),
 });
+/** Tarifni onlayn to'lash: tarif, muddat va usul (platformaning Payme/Click hisobi). */
+export const planPaySchema = planRequestSchema.extend({ provider: z.enum(["payme", "click"]) });
 
 /** Administrator: so'rovni tasdiqlash (to'langan summa) yoki rad etish (sabab). */
 export const planDecisionSchema = z.discriminatedUnion("action", [
