@@ -14,7 +14,12 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
 
   async function logout() {
     setBusy(true);
-    await api("/api/v1/auth/logout", { method: "POST" });
+    const res = await api<{ switched: boolean }>("/api/v1/auth/logout", { method: "POST" });
+    // Shu brauzerda boshqa saqlangan hisob bo'lsa — o'shanga o'tildi.
+    if (res.ok && res.data.switched) {
+      window.location.assign("/");
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
