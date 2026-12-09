@@ -19,6 +19,7 @@ import { useState } from "react";
 import { LanguageSwitch } from "@/components/Preferences";
 import { useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import { forgetNativeDevice } from "@/lib/nativeApp";
 import type { SessionUser } from "@/lib/auth/session";
 import { formatPhone } from "@/lib/phone";
 import { staffPageAllowed } from "@/lib/staff";
@@ -40,6 +41,8 @@ export function AccountMenu({ user }: { user: SessionUser }) {
   /** all — shu brauzerdagi barcha hisoblardan. Boshqa saqlangan hisob qolsa — o'shanga o'tiladi. */
   async function logout(all = false) {
     setLeaving(true);
+    // Mobil ilova: shu telefon chiqilgan hisob xabarlarini endi olmasin.
+    await forgetNativeDevice();
     const res = await api<{ switched: boolean }>("/api/v1/auth/logout", { method: "POST", body: { all } });
     if (res.ok && res.data.switched) {
       window.location.assign("/");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import { forgetNativeDevice } from "@/lib/nativeApp";
 
 /** Hisobdan chiqish (sozlamalar sahifasi; compact — sidebar pastidagi belgi). Profil menyusidagi bilan bir xil ish. */
 export function LogoutButton({ compact = false }: { compact?: boolean }) {
@@ -14,6 +15,8 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
 
   async function logout() {
     setBusy(true);
+    // Mobil ilova: shu telefon chiqilgan hisob xabarlarini endi olmasin.
+    await forgetNativeDevice();
     const res = await api<{ switched: boolean }>("/api/v1/auth/logout", { method: "POST" });
     // Shu brauzerda boshqa saqlangan hisob bo'lsa — o'shanga o'tildi.
     if (res.ok && res.data.switched) {

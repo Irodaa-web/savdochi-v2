@@ -327,6 +327,10 @@ export const onlinePaySchema = z.object({
 
 export const startPaySchema = z.object({ provider: z.enum(["payme", "click"]) });
 
+/** Mobil ilova qurilmasining push tokeni (Firebase). */
+export const deviceTokenSchema = z.object({ token: z.string().trim().min(20).max(4096), platform: z.enum(["android", "ios"]) });
+export const deviceTokenDeleteSchema = z.object({ token: z.string().trim().min(20).max(4096) });
+
 /** Brauzerning Web Push obunasi (PushSubscription.toJSON()). */
 export const pushSubSchema = z.object({
   endpoint: z.string().url().max(1000).refine((u) => u.startsWith("https://"), "invalid"),

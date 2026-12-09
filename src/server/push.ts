@@ -7,6 +7,8 @@ import { AppSetting } from "@/models/AppSetting";
 import type { NotificationType } from "@/models/Notification";
 import { PushSub } from "@/models/PushSub";
 import { User } from "@/models/User";
+import { DeviceToken } from "@/models/DeviceToken";
+import { sendNativePush } from "./nativePush";
 import { localeOf, notificationText, SERVICE_TYPES, telegramConfig } from "./telegram";
 
 /**
@@ -45,17 +47,20 @@ export async function removePushSub(userId: string, endpoint: string): Promise<v
   await PushSub.deleteOne({ user: userId, endpoint });
 }
 
-/** Bildirishnomani foydalanuvchining barcha qurilmalariga yuboradi. Eskirgan obunalar o'chiriladi. */
+/** Bildirishnomani foydalanuvchining barcha qurilmalariga (brauzer va mobil ilova) yuboradi. Eskirgan obunalar o'chiriladi. */
 export async function notifyPush(userId: unknown, type: NotificationType, params: Record<string, string | number>, link: string): Promise<void> {
-  const subs = await PushSub.find({ user: userId }).lean();
-  if (!subs.length) return;
+  const [subs, hasDevice] = await Promise.all([PushSub.find({ user: userId }).lean(), DeviceToken.exists({ user: userId })]);
+  if (!subs.length && !hasDevice) return;
   const u = await User.findById(userId, { locale: 1, role: 1, plan: 1, subscriptionUntil: 1 }).lean();
   if (!u) return;
   // Kompaniya: savdo xabarlari telefonga Standart va Premium tariflarda (Telegram bilan bir xil qoida).
   if (u.role === "seller" && !SERVICE_TYPES.has(type) && !planHas(effectivePlan(u), "telegram")) return;
+  const body = notificationText(getDictionary(localeOf(u.locale)), type, params);
+  if (hasDevice) await sendNativePush(userId, { title: "Savdochi", body, link: link || "/" });
+  if (!subs.length) return;
   const keys = await vapidKeys();
   const subject = telegramConfig().appUrl || "https://savdochi-v2.vercel.app";
-  const payload = JSON.stringify({ title: "Savdochi", body: notificationText(getDictionary(localeOf(u.locale)), type, params), url: link || "/" });
+  const payload = JSON.stringify({ title: "Savdochi", body, url: link || "/" });
   await Promise.all(
     subs.map(async (s) => {
       try {

@@ -1,4 +1,5 @@
 import { ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { WebOnly } from "@/components/WebOnly";
 import { LanguageSwitch, ThemeToggle } from "@/components/Preferences";
 import { LogoutButton } from "@/components/shell/LogoutButton";
 import { Card, PageTitle } from "@/components/ui/Card";
@@ -62,10 +63,12 @@ export default async function SettingsPage() {
             </div>
             <LogoutButton />
           </SideCard>
-          <SideCard Icon={Smartphone} title={t.settings.installTitle}>
-            <p className="text-muted">{t.settings.installLead}</p>
-            <CheckList items={[t.settings.installAndroid, t.settings.installIphone]} />
-          </SideCard>
+          <WebOnly>
+            <SideCard Icon={Smartphone} title={t.settings.installTitle}>
+              <p className="text-muted">{t.settings.installLead}</p>
+              <CheckList items={[t.settings.installAndroid, t.settings.installIphone]} />
+            </SideCard>
+          </WebOnly>
           <SideCard Icon={ShieldCheck} title={t.settings.securityTitle}>
             <CheckList items={t.settings.securityTips} />
           </SideCard>

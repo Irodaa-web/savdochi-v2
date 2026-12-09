@@ -1597,6 +1597,11 @@ const en: Dictionary = {
     full: "Up to {n} accounts are saved.",
     logoutAll: "Sign out of all accounts",
   },
+  app: {
+    updateTitle: "Update the app",
+    updateText: "This version is out of date. Install the new version of the app to continue.",
+    updateButton: "Update",
+  },
   demoMode: {
     banner: "Test (demo) account: {name}.",
     note: "Actions here are not visible to real users.",

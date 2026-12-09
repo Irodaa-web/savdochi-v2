@@ -6,7 +6,7 @@ const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta
 
 /** Next.js standart qoidalari (React, hooks, Core Web Vitals) + TypeScript. */
 const config = [
-  { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "tests/**/*.mjs"] },
+  { ignores: [".next/**", "node_modules/**", "next-env.d.ts", "tests/**/*.mjs", "mobile/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
 ];
 

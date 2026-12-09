@@ -12,7 +12,6 @@ export const metadata: Metadata = {
   title: { default: "Savdochi", template: "%s · Savdochi" },
   description: "Kompaniya va do‘konlar uchun ulgurji savdo platformasi",
   applicationName: "Savdochi",
-  icons: { apple: "/icon-192.png" },
 };
 
 export const viewport: Viewport = {
