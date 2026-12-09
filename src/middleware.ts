@@ -27,7 +27,9 @@ export async function middleware(request: NextRequest) {
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
-  if (session && isAuthPage) {
+  // Kirgan foydalanuvchi yana bir hisob qo'shmoqda (?add=1) — kirish/ro'yxatdan o'tish ochiq qoladi.
+  const adding = request.nextUrl.searchParams.get("add") === "1" && (pathname === "/login" || pathname === "/register");
+  if (session && isAuthPage && !adding) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   // Kompaniya xodimi: roliga ochiq bo'lmagan sahifa — o'z bosh sahifasiga. Bosh sahifa ham shu yerga.

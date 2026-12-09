@@ -9,6 +9,7 @@ import { PasswordField, TextField } from "@/components/ui/Field";
 import { fmt, useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
 import { errorText, safeNext } from "../authHelpers";
+import { AddAccountNotice } from "../AddAccountNotice";
 
 /** recover — "Parolni unutdim" ko'rinadimi (SMS yoki Telegram bot sozlangan bo'lsa). */
 export function LoginForm({ sms = false, recover = sms }: { sms?: boolean; recover?: boolean }) {
@@ -16,6 +17,8 @@ export function LoginForm({ sms = false, recover = sms }: { sms?: boolean; recov
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
+  // Kirgan foydalanuvchi yana bir hisob qo'shmoqda: joriy hisobi "saqlangan hisoblar"da qoladi.
+  const adding = params.get("add") === "1";
   // Sessiya nofaollik tufayli tugagan bo'lsa (/api/v1/auth/reset → ?reason=inactive).
   const pausedNotice = params.get("reason") === "inactive";
   const [phone, setPhone] = useState("");
@@ -65,6 +68,7 @@ export function LoginForm({ sms = false, recover = sms }: { sms?: boolean; recov
         <h1 className="text-[26px] font-bold tracking-tight">{t.auth.loginTitle}</h1>
         <p className="mt-1.5 text-muted">{t.auth.loginSubtitle}</p>
       </div>
+      {adding && <AddAccountNotice />}
 
       {error && <Alert>{error}</Alert>}
       {pausedNotice && !inactive && <Alert tone="info">{t.auth.inactiveNotice}</Alert>}
@@ -129,7 +133,7 @@ export function LoginForm({ sms = false, recover = sms }: { sms?: boolean; recov
 
       <p className="text-center text-muted">
         {t.auth.noAccount}{" "}
-        <Link href={next === "/" ? "/register" : `/register?next=${encodeURIComponent(next)}`} className="font-semibold text-accent hover:underline">
+        <Link href={adding ? "/register?add=1" : next === "/" ? "/register" : `/register?next=${encodeURIComponent(next)}`} className="font-semibold text-accent hover:underline">
           {t.auth.toRegister}
         </Link>
       </p>

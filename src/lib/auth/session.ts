@@ -50,8 +50,11 @@ async function readToken(): Promise<string | undefined> {
  * Joriy foydalanuvchi. Bir so'rov ichida bir marta bazaga murojaat qiladi.
  * Bloklangan, nofaol (15 kun kirilmagan) yoki paroli o'zgargan hisob tokeni rad etiladi.
  */
-export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
-  const payload = await verifyToken(await readToken());
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => resolveToken(await readToken()));
+
+/** Token egasini tekshiradi va qaytaradi (joriy sessiya va saqlangan hisoblar uchun bir xil qoidalar). */
+async function resolveToken(token: string | undefined): Promise<SessionUser | null> {
+  const payload = await verifyToken(token);
   if (!payload) return null;
   // Har sahifa bazaga alohida bormasligi uchun: qisqa muddatli xotira (bloklash/parol almashtirish ≤20 s da kuchga kiradi).
   const key = payload.st ? `${payload.sub}:staff:${payload.st}:${payload.v}` : `${payload.sub}:${payload.v}`;
@@ -82,7 +85,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (sessionCache.size > 1000) sessionCache.clear();
   sessionCache.set(key, { user: view, until: Date.now() + SESSION_CACHE_MS });
   return view;
-});
+}
 
 const SESSION_CACHE_MS = 20_000;
 const ACTIVITY_REFRESH_MS = 6 * 3_600_000;
@@ -137,22 +140,114 @@ function toSessionUser(user: { _id: unknown; role: Role; name: string; phone: st
   };
 }
 
-export async function startSession(user: { id: string; role: Role; authVersion: number; staff?: { id: string; role: StaffRole } }): Promise<string> {
+/**
+ * Yangi sessiya. remember — hisob shu brauzerdagi "saqlangan hisoblar" ro'yxatiga qo'shiladi
+ * (hisoblar orasida parolsiz almashish uchun). Demo (sinov) hisoblari saqlanmaydi.
+ */
+export async function startSession(user: { id: string; role: Role; authVersion: number; staff?: { id: string; role: StaffRole } }, { remember = true } = {}): Promise<string> {
   const token = await signToken({ sub: user.id, role: user.role, v: user.authVersion, ...(user.staff ? { st: user.staff.id, sr: user.staff.role } : {}) });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  });
+  const jar = await cookies();
+  if (remember) {
+    const key = accountKey({ sub: user.id, st: user.staff?.id });
+    const saved = await readAccounts();
+    // Shu brauzerda oldin kirilgan hisob (ro'yxat paydo bo'lishidan oldingi sessiya ham) yo'qolmasin.
+    const prevToken = jar.get(SESSION_COOKIE)?.value;
+    const prev = await verifyToken(prevToken);
+    if (prev && prevToken && accountKey(prev) !== key && !saved.some((a) => a.key === accountKey(prev))) {
+      const prevUser = await resolveToken(prevToken);
+      if (prevUser && !prevUser.demo) saved.unshift({ key: accountKey(prev), token: prevToken });
+    }
+    writeAccounts(jar, [{ key, token }, ...saved.filter((a) => a.key !== key)]);
+  }
+  jar.set(SESSION_COOKIE, token, cookieOptions(SESSION_TTL_SECONDS));
   return token;
 }
 
-export async function endSession(): Promise<void> {
+/** Joriy hisobdan chiqish: u saqlangan hisoblardan ham olinadi. all — shu brauzerdagi barcha hisoblardan chiqish. */
+export async function endSession({ all = false } = {}): Promise<void> {
   const jar = await cookies();
+  const current = await verifyToken(jar.get(SESSION_COOKIE)?.value);
   jar.delete(SESSION_COOKIE);
   jar.delete(ADMIN_RETURN_COOKIE);
+  if (all) jar.delete(ACCOUNTS_COOKIE);
+  else if (current) writeAccounts(jar, (await readAccounts()).filter((a) => a.key !== accountKey(current)));
+}
+
+function cookieOptions(maxAge: number) {
+  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge };
+}
+
+/* ------------------------------------------------------------------ */
+/* Saqlangan hisoblar — bir brauzerda bir nechta hisob (do'kon, kompaniya, xodim) */
+/* ------------------------------------------------------------------ */
+
+const ACCOUNTS_COOKIE = "sv_accounts";
+/** Bir brauzerda ko'pi bilan nechta hisob saqlanadi. */
+export const MAX_ACCOUNTS = 5;
+type SavedAccount = { key: string; token: string };
+/** Tokenlar ajratgichi: cookie qiymatida ruxsat etilgan va JWT ichida uchramaydigan belgi. */
+const SEP = "|";
+
+/** Hisob kaliti: egasi — hisob id'si; xodim — hisob va xodim id'si (bir kompaniyaning egasi va xodimi alohida). */
+function accountKey(p: { sub: string; st?: string }): string {
+  return p.st ? `${p.sub}.${p.st}` : p.sub;
+}
+
+async function readAccounts(): Promise<SavedAccount[]> {
+  const raw = (await cookies()).get(ACCOUNTS_COOKIE)?.value;
+  if (!raw) return [];
+  const tokens = raw.split(SEP).filter(Boolean).slice(0, MAX_ACCOUNTS);
+  const out: SavedAccount[] = [];
+  for (const token of tokens) {
+    const p = await verifyToken(token);
+    if (p && !out.some((a) => a.key === accountKey(p))) out.push({ key: accountKey(p), token });
+  }
+  return out;
+}
+
+function writeAccounts(jar: Awaited<ReturnType<typeof cookies>>, list: SavedAccount[]): void {
+  if (!list.length) jar.delete(ACCOUNTS_COOKIE);
+  else jar.set(ACCOUNTS_COOKIE, list.slice(0, MAX_ACCOUNTS).map((a) => a.token).join(SEP), cookieOptions(SESSION_TTL_SECONDS));
+}
+
+export type AccountView = { key: string; current: boolean; name: string; role: Role; isAdmin: boolean; logo: string; staff: SessionUser["staff"] };
+
+/**
+ * Shu brauzerdagi saqlangan hisoblar (joriysi birinchi). Bloklangan, nofaol yoki paroli o'zgargan hisoblar
+ * ro'yxatdan chiqariladi. clean — yaroqsizlari cookie'dan ham o'chiriladi (faqat API marshrutida).
+ */
+export async function listAccounts({ clean = false } = {}): Promise<AccountView[]> {
+  const jar = await cookies();
+  const current = await verifyToken(jar.get(SESSION_COOKIE)?.value);
+  const currentKey = current ? accountKey(current) : null;
+  const saved = await readAccounts();
+  const valid: (SavedAccount & { user: SessionUser })[] = [];
+  for (const a of saved) {
+    const user = await resolveToken(a.token);
+    if (user) valid.push({ ...a, user });
+  }
+  if (clean && valid.length !== saved.length) writeAccounts(jar, valid);
+  const views = valid.map(({ key, user }) => ({ key, current: key === currentKey, name: user.name, role: user.role, isAdmin: user.isAdmin, logo: user.logo, staff: user.staff }));
+  return [...views.filter((v) => v.current), ...views.filter((v) => !v.current)];
+}
+
+/** Saqlangan hisobga o'tadi. Hisob hozir ham yaroqli bo'lishi shart (bloklanmagan, paroli o'zgarmagan). */
+export async function switchAccount(key: string): Promise<boolean> {
+  const saved = (await readAccounts()).find((a) => a.key === key);
+  if (!saved || !(await resolveToken(saved.token))) return false;
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, saved.token, cookieOptions(SESSION_TTL_SECONDS));
+  // Admin sinov hisobidan boshqa hisobga o'tilsa — "Adminga qaytish" eslatmasi kerak emas.
+  jar.delete(ADMIN_RETURN_COOKIE);
+  return true;
+}
+
+/** Saqlangan hisobni shu brauzerdan olib tashlaydi (joriy hisobni emas — uning uchun "Chiqish"). */
+export async function forgetAccount(key: string): Promise<void> {
+  const jar = await cookies();
+  const current = await verifyToken(jar.get(SESSION_COOKIE)?.value);
+  if (current && accountKey(current) === key) return;
+  writeAccounts(jar, (await readAccounts()).filter((a) => a.key !== key));
 }
 
 /** Administrator demo hisobga kirganda o'z sessiyasini shu yerda saqlaydi — "Adminga qaytish" uchun. */

@@ -17,6 +17,6 @@ export const POST = withUser("admin", async (user, request) => {
   const demo = await ensureDemo(role);
   await audit(user.id, "admin.demo.login", `user:${demo._id}`, { role }, clientIp(request));
   await rememberAdminSession();
-  await startSession({ id: String(demo._id), role: demo.role, authVersion: demo.authVersion });
+  await startSession({ id: String(demo._id), role: demo.role, authVersion: demo.authVersion }, { remember: false });
   return ok({ role: demo.role, name: demo.name });
 });

@@ -24,6 +24,7 @@ import { formatPhone } from "@/lib/phone";
 import { staffPageAllowed } from "@/lib/staff";
 import { usePopover } from "./usePopover";
 import { Avatar } from "@/components/ui/Avatar";
+import { AccountSwitcher, CurrentMark } from "./AccountSwitcher";
 
 
 const itemClass =
@@ -34,10 +35,16 @@ export function AccountMenu({ user }: { user: SessionUser }) {
   const router = useRouter();
   const { open, setOpen, ref } = usePopover();
   const [leaving, setLeaving] = useState(false);
+  const [accounts, setAccounts] = useState(0);
 
-  async function logout() {
+  /** all — shu brauzerdagi barcha hisoblardan. Boshqa saqlangan hisob qolsa — o'shanga o'tiladi. */
+  async function logout(all = false) {
     setLeaving(true);
-    await api("/api/v1/auth/logout", { method: "POST" });
+    const res = await api<{ switched: boolean }>("/api/v1/auth/logout", { method: "POST", body: { all } });
+    if (res.ok && res.data.switched) {
+      window.location.assign("/");
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
@@ -64,18 +71,24 @@ export function AccountMenu({ user }: { user: SessionUser }) {
       {open && (
         <div
           role="menu"
-          className="glass-strong menu-in absolute top-12 right-0 w-64 rounded-2xl p-1.5 text-text"
+          className="glass-strong menu-in absolute top-12 right-0 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto rounded-2xl p-1.5 text-text"
         >
-          <div className="mb-1.5 border-b border-line px-3 pt-2 pb-3">
+          <div className={`flex items-center gap-3 px-3 pt-2 pb-3 ${user.demo ? "mb-1.5 border-b border-line" : ""}`}>
+            <Avatar name={user.staff?.name ?? user.name} src={user.logo} size="sm" className="size-9 shrink-0" />
+            <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">
               {user.staff ? user.staff.name : user.name}
             </div>
-            <div className="text-[12px] text-muted">
+            <div className="truncate text-[12px] text-muted">
               {user.staff
                 ? `${t.staff.roles[user.staff.role]} · ${user.name}`
                 : `${user.isAdmin ? t.admin.title : t.roles[user.role]} · ${formatPhone(user.phone)}`}
             </div>
+            </div>
+            <CurrentMark />
           </div>
+          {/* Hisoblar: boshqa saqlangan hisoblarga o'tish va yangi hisob qo'shish (demo hisobda — yo'q). */}
+          {!user.demo && <AccountSwitcher onCount={setAccounts} />}
           {!user.isAdmin && (
             <>
               {!user.staff && (
@@ -197,13 +210,25 @@ export function AccountMenu({ user }: { user: SessionUser }) {
           <button
             role="menuitem"
             type="button"
-            onClick={logout}
+            onClick={() => logout()}
             disabled={leaving}
             className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
           >
             <LogOut size={16} aria-hidden />
             {t.header.logout}
           </button>
+          {accounts > 1 && (
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => logout(true)}
+              disabled={leaving}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-60"
+            >
+              <LogOut size={14} aria-hidden />
+              {t.accounts.logoutAll}
+            </button>
+          )}
         </div>
       )}
     </div>
