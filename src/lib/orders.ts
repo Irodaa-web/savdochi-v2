@@ -19,5 +19,3 @@ export const ORDER_TRANSITIONS: Record<"buyer" | "seller", Partial<Record<OrderS
   buyer: { new: ["cancelled"], shipped: ["delivered"] },
 };
 
-/** Buyurtma "e'tibor talab qiladi": kompaniya uchun yangi, do'kon uchun yo'lda. */
-export const OPEN_STATUSES: OrderStatus[] = ["new", "confirmed", "shipped"];

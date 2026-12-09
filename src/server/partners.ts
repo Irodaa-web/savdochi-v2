@@ -134,8 +134,3 @@ export async function updatePartnership(
   await doc.save();
 }
 
-/** Do'kon uchun: kompaniya bilan faol hamkorlikdagi chegirma, %. */
-export async function partnerDiscount(sellerId: string, buyerId: string): Promise<number> {
-  const p = await findPartnership(sellerId, buyerId);
-  return p?.status === "active" ? p.discount : 0;
-}
