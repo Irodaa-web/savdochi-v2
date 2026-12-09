@@ -1,6 +1,6 @@
 "use client";
 
-import { Send } from "lucide-react";
+import { CreditCard, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -11,14 +11,34 @@ import { formatAmount } from "@/lib/catalog";
 
 const MONTHS = [1, 3, 12] as const;
 
-/** Tarif kartasi ostida: necha oy va "So'rov yuborish" — administratorga boradi. */
-export function RequestPlan({ plan, price }: { plan: "standard" | "premium"; price: number }) {
+const PROVIDER_NAME = { payme: "Payme", click: "Click" } as const;
+
+/**
+ * Tarif kartasi ostida: necha oy, onlayn to'lov (platformaning Payme/Click kalitlari qo'yilgan bo'lsa — tarif darhol yoqiladi)
+ * va "So'rov yuborish" (administratorga — boshqa usulda to'lash uchun).
+ */
+export function RequestPlan({ plan, price, methods = [] }: { plan: "standard" | "premium"; price: number; methods?: ("payme" | "click")[] }) {
   const { t } = useI18n();
   const b = t.billing;
   const router = useRouter();
   const [months, setMonths] = useState<(typeof MONTHS)[number]>(1);
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState<"payme" | "click" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const errorOf = (code: string) => (t.errors as Record<string, string>)[code] ?? t.errors.SERVER_ERROR;
+
+  async function pay(provider: "payme" | "click") {
+    setPaying(provider);
+    setError(null);
+    const res = await api<{ url: string }>("/api/v1/billing/pay", { body: { plan, months, provider } });
+    if (res.ok) {
+      // Payme/Click to'lov sahifasi; to'lovdan keyin Tarif sahifasiga qaytadi.
+      window.location.assign(res.data.url);
+      return;
+    }
+    setPaying(null);
+    setError(errorOf(res.error));
+  }
 
   async function send() {
     setBusy(true);
@@ -26,7 +46,7 @@ export function RequestPlan({ plan, price }: { plan: "standard" | "premium"; pri
     const res = await api("/api/v1/billing/requests", { body: { plan, months } });
     setBusy(false);
     if (res.ok) router.refresh();
-    else setError((t.errors as Record<string, string>)[res.error] ?? t.errors.SERVER_ERROR);
+    else setError(errorOf(res.error));
   }
 
   return (
@@ -46,7 +66,13 @@ export function RequestPlan({ plan, price }: { plan: "standard" | "premium"; pri
         ))}
       </div>
       <span className="text-[13px] text-muted">{fmt(b.total, { sum: formatAmount(price * months) })}</span>
-      <Button type="button" onClick={send} loading={busy}>
+      {methods.map((m) => (
+        <Button key={m} type="button" onClick={() => pay(m)} loading={paying === m} disabled={paying !== null || busy}>
+          <CreditCard size={15} aria-hidden />
+          {fmt(b.payWith, { provider: PROVIDER_NAME[m] })}
+        </Button>
+      ))}
+      <Button type="button" variant={methods.length ? "secondary" : "primary"} onClick={send} loading={busy} disabled={paying !== null}>
         <Send size={15} aria-hidden />
         {b.request}
       </Button>

@@ -79,11 +79,16 @@ Xato kodlari tarjima qilinadi (`errors.*`), shuning uchun mobil ilova ham o'z ti
 | POST | `/api/v1/orders/:id/pay` | do'kon: `{ provider: "payme" \| "click" }` → to'lov sahifasi `{ url }` |
 | POST | `/api/v1/pay/payme/:sellerId` | Payme Merchant API (JSON-RPC, Basic auth) |
 | POST | `/api/v1/pay/click/:sellerId/prepare`, `/complete` | Click SHOP API (md5 imzo) |
+| POST | `/api/v1/billing/pay` | kompaniya egasi: tarifni onlayn to'lash `{ plan, months, provider }` → `{ url }` |
+| POST | `/api/v1/pay/plan/payme` | tarif to'lovlari: Payme Merchant API (platformaning o'z kassasi) |
+| POST | `/api/v1/pay/plan/click/prepare`, `/complete` | tarif to'lovlari: Click SHOP API |
+| GET/DELETE | `/api/v1/auth/accounts` | shu brauzerdagi saqlangan hisoblar / ro'yxatdan olib tashlash `?key=` |
+| POST | `/api/v1/auth/accounts/switch` | saqlangan hisobga o'tish `{ key }` |
 | GET | `/api/v1/cron/reminders` | kunlik qarz eslatmalari (Vercel Cron, `Authorization: Bearer CRON_SECRET`) |
 | GET | `/api/v1/health` | server regioni va bazagacha ping (ms) |
 | POST | `/api/v1/admin/telegram` | admin: webhook'ni o'rnatish |
 | POST | `/api/v1/uploads` | mahsulot rasmi (Vercel Blob) |
-| POST | `/api/v1/auth/demo` | demo hisobga kirish (`DEMO_MODE=1`) |
+| POST | `/api/v1/admin/demo-login` | admin: demo do'kon/kompaniya sifatida kirish `{ role }` |
 | GET/PATCH | `/api/v1/admin/users[/:id]` | admin: tasdiqlash, bloklash, obunani uzaytirish |
 | GET/PATCH | `/api/v1/admin/tickets[/:id]` | admin: murojaatlarga javob |
 | GET  | `/api/v1/admin/audit` | admin: audit jurnali |
@@ -150,6 +155,26 @@ Pul to'g'ridan-to'g'ri kompaniyaning o'z merchant hisobiga tushadi — platforma
    buyurtma va qarz daftari avtomatik yangilanadi, ikkala tomonga bildirishnoma boradi.
 
 Sinov: `PAYME_TEST=1` — Payme test kassasi (test.paycom.uz).
+
+### Tarif to'lovlari (platformaning o'z hisobi)
+
+Kompaniya Tarif sahifasida "Payme/Click orqali to'lash"ni bossa, pul platforma egasining kassasiga tushadi
+va to'lov tasdiqlanishi bilan tarif avtomatik yoqiladi (To'lovlar jurnalida — "Onlayn to'lov").
+Kalitlar qo'yilmagan usul ko'rinmaydi; qo'lda "So'rov yuborish" doim ishlaydi.
+
+Vercel → Settings → Environment Variables (Production):
+
+| O'zgaruvchi | Qayerdan |
+|---|---|
+| `PAYME_MERCHANT_ID`, `PAYME_KEY` | Payme Business kabineti → kassa (Merchant ID va kalit) |
+| `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Click merchant kabineti |
+
+Kabinetlarga kiritiladigan manzillar (`<sayt>` — masalan `https://savdochi-v2.vercel.app`):
+
+- Payme: `<sayt>/api/v1/pay/plan/payme`, hisob maydoni — `order_id`
+- Click: Prepare — `<sayt>/api/v1/pay/plan/click/prepare`, Complete — `<sayt>/api/v1/pay/plan/click/complete`
+
+Tarif yoqilgandan keyin Payme orqali avtomatik bekor qilish rad etiladi (-31007): pulni qaytarish administrator orqali.
 
 ## Hujjatlar (chop etish)
 

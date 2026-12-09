@@ -70,7 +70,7 @@ export async function sellerOnlineMethods(sellerId: string): Promise<OnlineProvi
 /* Hisob yaratish (do'kon "to'lash"ni bosganda)                         */
 /* ------------------------------------------------------------------ */
 
-const paymeHost = () => (process.env.PAYME_TEST === "1" ? "https://test.paycom.uz" : "https://checkout.paycom.uz");
+export const paymeHost = () => (process.env.PAYME_TEST === "1" ? "https://test.paycom.uz" : "https://checkout.paycom.uz");
 
 /** Buyurtmaning qolgan summasiga hisob ochadi va to'lov sahifasi manzilini qaytaradi. */
 export async function startOnlinePayment(user: SessionUser, orderId: string, provider: OnlineProvider, origin: string): Promise<{ url: string }> {
@@ -154,9 +154,9 @@ async function invoiceStillValid(invoice: OnlinePaymentDoc): Promise<boolean> {
 /* Payme Merchant API (JSON-RPC 2.0)                                    */
 /* ------------------------------------------------------------------ */
 
-const PAYME_TIMEOUT_MS = 12 * 60 * 60 * 1000;
+export const PAYME_TIMEOUT_MS = 12 * 60 * 60 * 1000;
 
-class PaymeError extends Error {
+export class PaymeError extends Error {
   constructor(
     public code: number,
     public uz: string,
@@ -167,7 +167,7 @@ class PaymeError extends Error {
     super(en);
   }
 }
-const E = {
+export const E = {
   auth: () => new PaymeError(-32504, "Ruxsat yo'q", "Недостаточно привилегий", "Insufficient privileges"),
   method: () => new PaymeError(-32601, "Metod topilmadi", "Метод не найден", "Method not found"),
   parse: () => new PaymeError(-32700, "JSON xato", "Ошибка разбора JSON", "Parse error"),
@@ -176,16 +176,18 @@ const E = {
   busy: () => new PaymeError(-31051, "Hisob boshqa tranzaksiya bilan band", "Счёт ожидает оплаты другой транзакцией", "Invoice is busy with another transaction", "order_id"),
   notFound: () => new PaymeError(-31003, "Tranzaksiya topilmadi", "Транзакция не найдена", "Transaction not found"),
   cannot: () => new PaymeError(-31008, "Amalni bajarib bo'lmaydi", "Невозможно выполнить операцию", "Unable to perform operation"),
+  /** Xizmat ko'rsatib bo'lingan (tarif yoqilgan) — to'lovni bekor qilib bo'lmaydi. */
+  delivered: () => new PaymeError(-31007, "Xizmat ko'rsatilgan, bekor qilib bo'lmaydi", "Заказ выполнен, отмена невозможна", "Order completed, cannot cancel"),
 };
 
 const ms = (d: Date | null | undefined) => (d ? d.getTime() : 0);
-function paymeState(i: OnlinePaymentDoc): number {
+export function paymeState(i: Pick<OnlinePaymentDoc, "state" | "cancelledAfterPaid">): number {
   if (i.state === "paid") return 2;
   if (i.state === "cancelled") return i.cancelledAfterPaid ? -2 : -1;
   return 1;
 }
 
-function sameSecret(a: string, b: string): boolean {
+export function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -333,7 +335,7 @@ async function paymeMethod(sellerId: string, method: string, p: Record<string, u
 
 export type ClickFields = Record<string, string>;
 
-const clickError = (code: number, note: string) => ({ error: code, error_note: note });
+export const clickError = (code: number, note: string) => ({ error: code, error_note: note });
 
 /** Click imzosi: md5(click_trans_id + service_id + SECRET + merchant_trans_id + [merchant_prepare_id] + amount + action + sign_time). */
 export function clickSign(f: ClickFields, secret: string): string {
