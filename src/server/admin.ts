@@ -475,8 +475,3 @@ export async function listAudit(opts: { kind?: AuditKind; page?: number } = {}):
   };
 }
 
-/** Eski admin sahifasi uchun (sidebar belgisi va h.k.). */
-export async function adminStats() {
-  const o = await adminOverview();
-  return { sellers: o.sellers, buyers: o.buyers, pending: o.pending, products: o.activeProducts, orders: o.orders.month.n, openTickets: o.openTickets };
-}
