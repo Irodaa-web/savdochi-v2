@@ -269,7 +269,9 @@ function SideLink({
   count: number;
 }) {
   const { t } = useI18n();
-  const active = isActive(pathname, item.href, item.exact);
+  // Ichki sahifa ochiq bo'lsa (masalan, Katalog ichidagi Saqlanganlar) — bo'lim ham faol va ochiq.
+  const inChild = Boolean(item.children?.some((c) => !c.href.includes("?") && isActive(pathname, c.href)));
+  const active = isActive(pathname, item.href, item.exact) || inChild;
   const [open, setOpen] = useState(active);
   // Ichki sahifa manzili so'rov qismi bilan solishtiriladi: /catalog va /catalog?view=products alohida.
   const search = useSearchParams().toString();

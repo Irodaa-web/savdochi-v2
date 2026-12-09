@@ -7,7 +7,6 @@ import {
   ChartColumn,
   ClipboardList,
   Cpu,
-  CreditCard,
   Crown,
   CupSoda,
   FileSpreadsheet,
@@ -73,7 +72,6 @@ export const sidebarNav: Record<Role, SideGroup[]> = {
       items: [
         { href: "/partners", Icon: Users, label: (t) => t.nav.clients },
         { href: "/debts", Icon: Wallet, label: (t) => t.header.debts },
-        { href: "/profile#online-pay", Icon: CreditCard, label: (t) => t.header.payments },
         { href: "/billing", Icon: Crown, label: (t) => t.plans.title },
       ],
     },
@@ -90,20 +88,26 @@ export const sidebarNav: Record<Role, SideGroup[]> = {
       title: (t) => t.navMenu.groupMain,
       items: [
         { href: "/", Icon: Home, label: (t) => t.nav.dashboard },
-        // Katalog — oddiy havola: kompaniya/mahsulot ko'rinishi va kategoriyalar katalog sahifasining o'zida tanlanadi.
-        { href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog },
+        // Kamroq ishlatiladigan sahifalar menyuni cho'zmasligi uchun tegishli bo'lim ichida (▾).
+        { href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog, children: [{ href: "/favorites", Icon: Heart, label: (t) => t.favorites.title }] },
         { href: "/cart", Icon: ShoppingCart, label: (t) => t.nav.cart, badge: "cart" },
-        { href: "/orders", Icon: ClipboardList, label: (t) => t.nav.orders, badge: "orders" }, // holat filtrlari buyurtmalar sahifasida
-        { href: "/lists", Icon: ListChecks, label: (t) => t.navMenu.lists },
+        {
+          href: "/orders",
+          Icon: ClipboardList,
+          label: (t) => t.nav.orders,
+          badge: "orders",
+          children: [
+            { href: "/lists", Icon: ListChecks, label: (t) => t.navMenu.lists },
+            { href: "/analytics", Icon: ChartColumn, label: (t) => t.navMenu.spending },
+          ],
+        },
       ],
     },
     {
       title: (t) => t.navMenu.groupStock,
       items: [
         { href: "/stock", Icon: Warehouse, label: (t) => t.nav.stock },
-        { href: "/analytics", Icon: ChartColumn, label: (t) => t.navMenu.spending },
         { href: "/debts", Icon: Wallet, label: (t) => t.header.debts },
-        { href: "/favorites", Icon: Heart, label: (t) => t.favorites.title },
       ],
     },
     {
