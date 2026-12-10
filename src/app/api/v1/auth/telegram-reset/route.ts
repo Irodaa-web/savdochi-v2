@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const user = await User.findOneAndUpdate(
       { phone, blocked: false },
       {
-        $set: { passwordHash: await hashPassword(password), inactive: false, inactiveAt: null, lastActiveAt: new Date(), "inactivity.warned12At": null, "inactivity.warned14At": null },
+        $set: { passwordHash: await hashPassword(password), phoneVerifiedAt: new Date(), inactive: false, inactiveAt: null, lastActiveAt: new Date(), "inactivity.warned12At": null, "inactivity.warned14At": null },
         $inc: { authVersion: 1 },
       },
       { new: true },

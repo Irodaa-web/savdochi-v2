@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Store, Truck } from "lucide-react";
+import { CheckCircle2, Clock, Send, Store, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,6 +11,7 @@ import { PasswordField, SelectField, TextField } from "@/components/ui/Field";
 import { fmt, useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
 import { REGION_CODES } from "@/lib/regions";
+import { formatPhone } from "@/lib/phone";
 import { errorText, safeNext } from "../authHelpers";
 import { AddAccountNotice } from "../AddAccountNotice";
 
@@ -18,8 +19,11 @@ type Role = "buyer" | "seller";
 
 const RESEND_SECONDS = 60;
 
-/** `sms` — SMS tasdiqlash yoqilganmi: yoqilgan bo'lsa forma ikki bosqichli (ma'lumotlar → kod). */
-export function RegisterForm({ sms = false }: { sms?: boolean }) {
+/**
+ * Ro'yxatdan o'tish. Telefon egasi tasdiqlanadi (sozlanganiga qarab):
+ * `telegram` — bot orqali (foydalanuvchi o'z kontaktini yuboradi), `sms` — SMS kod. Forma: ma'lumotlar → tasdiqlash.
+ */
+export function RegisterForm({ sms = false, telegram = false }: { sms?: boolean; telegram?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
@@ -33,7 +37,9 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [step, setStep] = useState<"form" | "code">("form");
+  const [step, setStep] = useState<"form" | "verify" | "code">("form");
+  // Telegram orqali tasdiqlash: maxfiy kalit, bot havolasi va holat (sahifa har 2,5 soniyada tekshiradi).
+  const [tg, setTg] = useState<{ nonce: string; url: string; state: "pending" | "verified" | "expired" } | null>(null);
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
   useEffect(() => {
@@ -61,13 +67,47 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
     else setError(errorText(t, res.error));
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (sms && step === "form") return requestCode();
+  async function startTelegram() {
     setLoading(true);
     setError(null);
     setFields({});
-    const res = await api("/api/v1/auth/register", { body: { role, ...form, ...(sms ? { code } : {}), ...(ref ? { ref } : {}) } });
+    const res = await api<{ nonce: string; url: string }>("/api/v1/auth/verify/telegram", { body: { phone: form.phone } });
+    setLoading(false);
+    if (res.ok) {
+      setTg({ ...res.data, state: "pending" });
+      setStep("verify");
+      return;
+    }
+    if (res.fields) setFields(res.fields);
+    else setError(errorText(t, res.error));
+  }
+
+  // Telegram'da tasdiqlanishini kutish; tasdiqlangach hisob avtomatik yaratiladi.
+  useEffect(() => {
+    if (step !== "verify" || !tg || tg.state !== "pending") return;
+    const timer = setInterval(async () => {
+      const res = await api<{ state: "pending" | "verified" | "expired" }>(`/api/v1/auth/verify/telegram?nonce=${tg.nonce}`);
+      if (res.ok && res.data.state !== "pending") setTg((v) => (v ? { ...v, state: res.data.state } : v));
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [step, tg]);
+  useEffect(() => {
+    if (step === "verify" && tg?.state === "verified") void register({ verification: tg.nonce });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat holat "verified" bo'lganda bir marta
+  }, [tg?.state]);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (step === "form" && telegram) return startTelegram();
+    if (step === "form" && sms) return requestCode();
+    await register(step === "code" ? { code } : {});
+  }
+
+  async function register(proof: { code?: string; verification?: string }) {
+    setLoading(true);
+    setError(null);
+    setFields({});
+    const res = await api("/api/v1/auth/register", { body: { role, ...form, ...proof, ...(ref ? { ref } : {}) } });
     if (res.ok) {
       router.replace(next);
       router.refresh();
@@ -78,6 +118,12 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
       setFields(res.fields);
       // Xato kodda emas, boshqa maydonda bo'lsa — birinchi bosqichga qaytamiz.
       if (Object.keys(res.fields).some((k) => k !== "code")) setStep("form");
+      // Telegram kaliti yaroqsiz bo'lib qolgan — qaytadan tasdiqlash kerak.
+      if (res.fields.code === "verificationRequired") {
+        setTg(null);
+        setStep("form");
+        setError(errorText(t, "verificationRequired"));
+      }
     } else setError(errorText(t, res.error));
   }
 
@@ -99,6 +145,53 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
       {ref && role === "seller" && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-amber-300/60 ring-inset dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-300/25">{t.referral.registerNote}</p>}
 
       {error && <Alert>{error}</Alert>}
+
+      {step === "verify" && tg && (
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-[18px] font-semibold">{t.auth.verifyTitle}</h2>
+            <p className="mt-1 text-[14px] font-medium tabular-nums">{fmt(t.auth.verifyPhone, { phone: formatPhone(`+998${form.phone.replace(/\D/g, "").slice(-9)}`) })}</p>
+            <p className="mt-2 text-[14px] text-muted">{t.auth.verifyTelegramLead}</p>
+          </div>
+          {tg.state === "expired" ? (
+            <>
+              <Alert>{t.auth.verifyExpired}</Alert>
+              <Button type="button" size="lg" block loading={loading} onClick={startTelegram}>
+                {t.auth.verifyRetry}
+              </Button>
+            </>
+          ) : (
+            <>
+              <a
+                href={tg.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-disabled={tg.state === "verified"}
+                className="btn-primary sheen inline-flex h-12 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-all hover:brightness-110"
+              >
+                <Send size={18} aria-hidden />
+                {t.auth.openTelegram}
+              </a>
+              <p role="status" className="flex items-start gap-2 rounded-xl bg-surface-2/60 px-3.5 py-3 text-[14px]">
+                {tg.state === "verified" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" aria-hidden /> : <Clock size={18} className="mt-0.5 shrink-0 animate-pulse text-accent" aria-hidden />}
+                <span>{tg.state === "verified" ? t.auth.verifiedTelegram : t.auth.waitingTelegram}</span>
+              </p>
+            </>
+          )}
+          <div className="flex flex-wrap justify-between gap-2 text-[14px]">
+            {sms ? (
+              <button type="button" className="cursor-pointer font-semibold text-accent hover:underline" disabled={loading} onClick={requestCode}>
+                {t.auth.useSms}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="cursor-pointer text-muted hover:text-text" onClick={() => setStep("form")}>
+              {t.auth.changePhone}
+            </button>
+          </div>
+        </div>
+      )}
 
       {step === "code" && (
         <>
@@ -129,7 +222,7 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
         </>
       )}
 
-      <div className={clsx("flex flex-col gap-5", step === "code" && "hidden")}>
+      <div className={clsx("flex flex-col gap-5", step !== "form" && "hidden")}>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-[13px] font-medium">{t.auth.roleLabel}</legend>
         <div className="grid grid-cols-2 gap-3">
@@ -198,7 +291,7 @@ export function RegisterForm({ sms = false }: { sms?: boolean }) {
       />
 
       <Button type="submit" size="lg" block loading={loading}>
-        {sms ? t.auth.getCode : t.auth.registerButton}
+        {telegram ? t.auth.continue : sms ? t.auth.getCode : t.auth.registerButton}
       </Button>
       </div>
 
