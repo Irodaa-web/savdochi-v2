@@ -43,13 +43,16 @@ export const registerSchema = z.object({
   phone,
   region: z.enum(REGION_CODES, { message: "regionRequired" }),
   password,
-  /** SMS kod — SMS yoqilgan bo'lsa majburiy (server tekshiradi). */
+  /** SMS kod — SMS orqali tasdiqlansa. */
   code: smsCode.optional(),
+  /** Telegram orqali tasdiqlash kaliti (/api/v1/auth/verify/telegram). SMS yoki Telegram sozlangan bo'lsa — bittasi majburiy. */
+  verification: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/).optional(),
   /** Taklif havolasidagi kod (kompaniya taklif qilgan bo'lsa). Noto'g'risi e'tiborsiz qoldiriladi. */
   ref: z.string().trim().max(16).optional(),
 });
 
 export const smsRequestSchema = z.object({ phone, purpose: z.enum(["register", "reset"]) });
+export const phoneVerifyRequestSchema = z.object({ phone });
 export const passwordResetSchema = z.object({ phone, code: smsCode, password });
 /** Telegram orqali tasdiqlangan raqam: bir martalik kalit (havoladan) + yangi parol. */
 export const telegramResetSchema = z.object({ phone, key: z.string().regex(/^[A-Za-z0-9_-]{20,80}$/, "CODE_INVALID"), password });

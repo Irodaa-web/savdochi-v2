@@ -212,6 +212,8 @@ export async function listUsers(opts: { q?: string; role?: "buyer" | "seller"; s
 
 export type AdminUserDetail = AdminUserRow & {
   verificationNote: string;
+  /** Telefon egasi tasdiqlanganmi (SMS kod yoki Telegram). Eski hisoblarda — yo'q. */
+  phoneVerified: boolean;
   telegram: boolean;
   profile: { address: string; about: string; inn: string; bankName: string; bankAccount: string; mfo: string };
   stats: { orders: number; value: number; products: number; partners: number; staff: number; openTickets: number };
@@ -247,6 +249,7 @@ export async function getUserDetail(id: string): Promise<AdminUserDetail | null>
     region: u.region,
     verification: u.verification,
     verificationNote: u.verificationNote ?? "",
+    phoneVerified: Boolean(u.phoneVerifiedAt),
     blocked: u.blocked,
     inactive: Boolean(u.inactive),
     hidden: Boolean(u.hidden),

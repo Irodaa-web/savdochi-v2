@@ -27,7 +27,7 @@ export default async function AdminUser({ params }: { params: Promise<{ id: stri
   const staffRoles = t.staff.roles as Record<string, string>;
 
   const info: [string, string][] = [
-    [t.auth.phone, formatPhone(u.phone)],
+    [t.auth.phone, `${formatPhone(u.phone)} · ${u.phoneVerified ? a.phoneVerified : a.phoneUnverified}`],
     [t.auth.region, t.regions[u.region]],
     [t.checkout.address, dash(u.profile.address)],
     [a.registeredAt, formatDateTime(u.createdAt, locale)],

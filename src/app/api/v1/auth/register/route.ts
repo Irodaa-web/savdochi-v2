@@ -7,6 +7,8 @@ import { fieldErrors, registerSchema } from "@/lib/validation";
 import { Staff } from "@/models/Staff";
 import { User } from "@/models/User";
 import { smsEnabled, verifyCode } from "@/server/sms";
+import { consumePhoneVerification } from "@/server/phoneVerify";
+import { telegramConfig } from "@/server/telegram";
 import { TRIAL_DAYS } from "@/lib/plans";
 
 
@@ -19,11 +21,19 @@ export async function POST(request: Request) {
     await connectDb();
     if (!(await hit(`register:${clientIp(request)}`, 10, 60 * 60 * 1000))) return fail("TOO_MANY_ATTEMPTS");
 
-    // SMS yoqilgan bo'lsa — telefon egasi ekanini kod bilan tasdiqlash shart.
-    if (smsEnabled()) {
-      if (!input.code) return fail("INVALID_INPUT", { code: "codeRequired" });
+    // Telefon egasi ekani tasdiqlanishi shart: Telegram (bot raqamni tasdiqlagan kalit) yoki SMS kod.
+    // Ikkalasi ham sozlanmagan bo'lsa (faqat lokal ishlab chiqish) — tasdiqlashsiz.
+    const telegram = telegramConfig().enabled;
+    const sms = smsEnabled();
+    let phoneVerified = false;
+    if (telegram || sms) {
       if ((await User.exists({ phone: input.phone })) || (await Staff.exists({ phone: input.phone }))) return fail("PHONE_TAKEN", { phone: "PHONE_TAKEN" });
-      if (!(await verifyCode(input.phone, "register", input.code))) return fail("CODE_INVALID", { code: "CODE_INVALID" });
+      if (input.verification && telegram) {
+        if (!(await consumePhoneVerification(input.verification, input.phone))) return fail("INVALID_INPUT", { code: "verificationRequired" });
+      } else if (input.code && sms) {
+        if (!(await verifyCode(input.phone, "register", input.code))) return fail("CODE_INVALID", { code: "CODE_INVALID" });
+      } else return fail("INVALID_INPUT", { code: sms && !telegram ? "codeRequired" : "verificationRequired" });
+      phoneVerified = true;
     }
 
     // Taklif: faqat kompaniya kompaniyani taklif qiladi; sovg'a administrator tasdiqlaganda beriladi.
@@ -35,6 +45,7 @@ export async function POST(request: Request) {
       phone: input.phone,
       region: input.region,
       passwordHash: await hashPassword(input.password),
+      phoneVerifiedAt: phoneVerified ? new Date() : null,
       // Kompaniyalarga 14 kunlik bepul Premium sinov; keyin o'zi Bepul tarifga o'tadi (lib/plans).
       ...(input.role === "seller" ? { plan: "premium" as const, planTrial: true, subscriptionUntil: new Date(Date.now() + TRIAL_DAYS * 86_400_000) } : { subscriptionUntil: null }),
     });

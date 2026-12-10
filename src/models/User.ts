@@ -48,6 +48,8 @@ export interface UserDoc {
   /** Avtomatik nofaollik (admin bloklashidan farqli). Qayta kirishda SMS kod bilan tiklanadi. */
   inactive: boolean;
   inactiveAt: Date | null;
+  /** Telefon raqami egasi tasdiqlangan vaqt (ro'yxatdan o'tishda SMS kod yoki Telegram orqali). null — tasdiqlanmagan (eski hisoblar). */
+  phoneVerifiedAt?: Date | null;
   /** Nofaollik ogohlantirishlari qachon yuborilgani — takror yuborilmasligi uchun. */
   inactivity: { warned12At: Date | null; warned14At: Date | null };
   locale: "uz" | "ru" | "en";
@@ -136,6 +138,7 @@ const userSchema = new Schema<UserDoc>(
     lastActiveAt: { type: Date, default: Date.now },
     inactive: { type: Boolean, default: false },
     inactiveAt: { type: Date, default: null },
+    phoneVerifiedAt: { type: Date, default: null },
     inactivity: {
       warned12At: { type: Date, default: null },
       warned14At: { type: Date, default: null },

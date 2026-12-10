@@ -9,6 +9,7 @@ import { User } from "@/models/User";
 import { normalizePhone } from "@/lib/phone";
 import { hit } from "@/lib/rateLimit";
 import { storeOneTimeCode } from "./sms";
+import { attachVerificationChat, confirmVerificationContact } from "./phoneVerify";
 import { effectivePlan, planHas } from "@/lib/plans";
 
 /**
@@ -151,6 +152,12 @@ async function handleContact(chatId: number, fromId: number | undefined, contact
     await telegramApi("sendMessage", { chat_id: chatId, text: base.telegram.resetNotOwn });
     return;
   }
+  // Ro'yxatdan o'tish: shu chatda kutilayotgan raqam tasdiqlash bo'lsa — avval o'sha.
+  const registering = await confirmVerificationContact(chatId, normalizePhone(contact.phone_number ?? ""));
+  if (registering) {
+    await telegramApi("sendMessage", { chat_id: chatId, text: registering === "ok" ? base.telegram.regOk : base.telegram.regMismatch, ...removeKeyboard });
+    return;
+  }
   if (!(await hit(`tgreset:${fromId}`, 5, 60 * 60 * 1000))) {
     await telegramApi("sendMessage", { chat_id: chatId, text: base.telegram.resetTooMany, ...removeKeyboard });
     return;
@@ -186,6 +193,19 @@ export async function handleUpdate(update: Update): Promise<void> {
 
   if (update.message?.contact) {
     await handleContact(chatId, update.message.from?.id, update.message.contact, update.message.from?.language_code);
+    return;
+  }
+
+  // Ro'yxatdan o'tishda telefonni tasdiqlash: saytdagi tugma "/start reg_<kalit>" bilan ochadi.
+  const reg = /^\/start\s+reg_([A-Za-z0-9_-]{20,60})$/.exec(text)?.[1];
+  if (reg) {
+    const t = getDictionary(isLocale(update.message?.from?.language_code) ? (update.message!.from!.language_code as Locale) : defaultLocale);
+    const ok = await attachVerificationChat(reg, chatId);
+    await telegramApi("sendMessage", {
+      chat_id: chatId,
+      text: ok ? t.telegram.regStart : t.telegram.regExpired,
+      ...(ok ? { reply_markup: { keyboard: [[{ text: t.telegram.resetShare, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } } : {}),
+    });
     return;
   }
 
