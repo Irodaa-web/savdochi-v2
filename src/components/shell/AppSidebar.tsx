@@ -9,7 +9,6 @@ import {
   Plus,
   Settings,
   UserRound,
-  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +25,6 @@ import {
   sidebarNav,
   type SideItem,
 } from "@/lib/navigation";
-import { staffHome, staffPageAllowed } from "@/lib/staff";
 import { LogoutButton } from "./LogoutButton";
 import { useShell } from "./Shell";
 import { useBadges } from "./useBadges";
@@ -51,16 +49,15 @@ export function AppSidebar({ user }: { user: SessionUser }) {
   // Kompyuterda yig'ilgan holat faqat lg dan katta ekranda amal qiladi; telefondagi panel doim to'liq.
   const mini = collapsed;
 
+  // Kompaniya egasi: profil, sozlamalar va chat — yuqori panelda; pastda faqat Yordam va til.
+  const companyOwner = user.role === "seller" && !user.isAdmin;
   const footer: { href: string; Icon: LucideIcon; label: string }[] =
     user.isAdmin
       ? [{ href: "/settings", Icon: Settings, label: t.header.settings }]
-      : [
-          ...(user.staff
-            ? []
-            : [{ href: "/profile", Icon: UserRound, label: t.header.profile }]),
-          ...(user.role === "seller" && !user.staff
-            ? [{ href: "/staff", Icon: UsersRound, label: t.navMenu.staff }]
-            : []),
+      : companyOwner
+        ? [{ href: "/help", Icon: CircleHelp, label: t.header.help }]
+        : [
+          { href: "/profile", Icon: UserRound, label: t.header.profile },
           { href: "/settings", Icon: Settings, label: t.header.settings },
           { href: "/help", Icon: CircleHelp, label: t.header.help },
         ];
@@ -68,25 +65,11 @@ export function AppSidebar({ user }: { user: SessionUser }) {
   // Tezkor amal faqat kompaniyada (do'kon uchun savat ro'yxatning o'zida, belgi bilan).
   const quick =
     !user.isAdmin &&
-    user.role === "seller" &&
-    (!user.staff || user.staff.role === "manager")
+    user.role === "seller"
       ? { href: "/products/new", Icon: Plus, label: t.products.add }
       : null;
-  // Xodim: faqat roliga ochiq bo'limlar (ichki sahifalari bilan).
-  const can = (href: string) =>
-    !user.staff || staffPageAllowed(user.staff.role, href.split(/[?#]/)[0]!);
   // Administrator: faqat boshqaruv bo'limlari (savdo menyusi yo'q).
-  const groups = (user.isAdmin ? adminNav : sidebarNav[user.role])
-    .map((g) => ({
-      ...g,
-      items: g.items
-        .filter((i) => can(i.href))
-        .map((i) => ({
-          ...i,
-          children: i.children?.filter((c) => can(c.href)),
-        })),
-    }))
-    .filter((g) => g.items.length);
+  const groups = user.isAdmin ? adminNav : sidebarNav[user.role];
 
   return (
     <>
@@ -117,11 +100,7 @@ export function AppSidebar({ user }: { user: SessionUser }) {
         >
           <Link
             href={
-              user.isAdmin
-                ? "/admin"
-                : user.staff
-                  ? staffHome[user.staff.role]
-                  : homePath[user.role]
+              user.isAdmin ? "/admin" : homePath[user.role]
             }
             aria-label="Savdochi"
             className={clsx("min-w-0 flex-1", mini && "lg:flex-none")}
@@ -236,8 +215,13 @@ export function AppSidebar({ user }: { user: SessionUser }) {
             <div className="min-w-0 flex-1">
               <LanguageSwitch />
             </div>
-            <ThemeToggle className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:text-accent" />
-            <LogoutButton compact />
+            {/* Kompaniya: mavzu — yuqori panelda va Sozlamalarda, chiqish — Profilda. */}
+            {!companyOwner && (
+              <>
+                <ThemeToggle className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:text-accent" />
+                <LogoutButton compact />
+              </>
+            )}
           </div>
           {mini && (
             <button

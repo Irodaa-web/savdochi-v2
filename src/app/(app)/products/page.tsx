@@ -1,7 +1,7 @@
-import { CircleCheck, Download, FileSpreadsheet, FileText, ImageOff, Layers, Package, PackageX, Plus, ShoppingCart, Sparkles, TrendingUp, type LucideIcon } from "lucide-react";
+import { CircleCheck, Download, FileSpreadsheet, FileText, ImageOff, Layers, Package, Plus, ShoppingCart, Sparkles, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { TopProductsList } from "@/components/dashboard/TopProductsList";
-import { PageTitle, Stat } from "@/components/ui/Card";
+import { CartShops } from "@/components/products/CartShops";
+import { Stat } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SideCard } from "@/components/ui/SideCard";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -12,33 +12,21 @@ import { atLimit, planHas, PLANS } from "@/lib/plans";
 import { PlanLocked } from "@/components/plans/PlanLocked";
 import { Alert } from "@/components/ui/Alert";
 import { VerifyBanner } from "@/components/seller/VerifyBanner";
-import { WarehouseStock } from "./WarehouseStock";
 import { formatAmount, saleDay } from "@/lib/catalog";
 import type { Dictionary } from "@/i18n/dictionaries/uz";
 import { cartStatsForSeller, listSellerProducts, type ProductView } from "@/server/products";
-import { topSellingProducts } from "@/server/reports";
 import { ArchiveButton } from "./ArchiveButton";
 
 export default async function ProductsPage() {
   const user = await requireUser("seller");
   const t = getDictionary(await getLocale());
-  // Omborchi: faqat qoldiqlarni yangilash (narx, tahrirlash va statistika ko'rinmaydi).
-  if (user.staff?.role === "warehouse") {
-    const items = await listSellerProducts(user.id);
-    return (
-      <section className="flex flex-col gap-5">
-        <PageTitle lead={t.staff.warehouseLead}>{t.nav.products}</PageTitle>
-        <WarehouseStock products={items.map((p) => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, stock: p.stock, minOrder: p.minOrder }))} />
-      </section>
-    );
-  }
-  const [products, carts, top] = await Promise.all([listSellerProducts(user.id), cartStatsForSeller(user.id), topSellingProducts(user.id, 30, 5)]);
-  const lowCount = products.filter((p) => p.stock < p.minOrder).length;
+
+  // Kam qolgan va ko'p sotilgan mahsulotlar — Analitikada.
+  const [products, carts] = await Promise.all([listSellerProducts(user.id), cartStatsForSeller(user.id)]);
   const stockValue = products.reduce((sum, p) => sum + p.price * p.stock, 0);
   // Katalogni yaxshilash: har bir kamchilik — soni va tuzatish uchun mahsulot havolalari.
   const fixes: { Icon: LucideIcon; text: string; items: ProductView[] }[] = [
     { Icon: ImageOff, text: t.products.fixImages, items: products.filter((p) => p.images.length < 4) },
-    { Icon: PackageX, text: t.products.fixStock, items: products.filter((p) => p.stock < p.minOrder) },
     { Icon: Layers, text: t.products.fixTiers, items: products.filter((p) => p.priceTiers.length === 0) },
     { Icon: FileText, text: t.products.fixDescription, items: products.filter((p) => p.description.trim().length < 20) },
   ].filter((f) => f.items.length > 0);
@@ -65,7 +53,7 @@ export default async function ProductsPage() {
           </a>
         </>
       ) : (
-        <PlanLocked feature="excel" t={t} owner={!user.staff} compact />
+        <PlanLocked feature="excel" t={t} compact />
       )}
       {!full && (
         <LinkButton href="/products/new">
@@ -85,29 +73,27 @@ export default async function ProductsPage() {
       {full && limit !== null && (
         <Alert tone="info">
           {products.length > limit ? fmt(t.plans.overLimit, { n: products.length, limit }) : fmt(t.plans.productLimit, { limit })}{" "}
-          {!user.staff && (
-            <Link href="/billing" className="font-semibold underline">
-              {t.plans.lockedCta}
-            </Link>
-          )}
+          <Link href="/billing" className="font-semibold underline">
+            {t.plans.lockedCta}
+          </Link>
         </Alert>
       )}
       <VerifyBanner user={user} t={t} />
 
       {carts.shops > 0 && (
-        <div className="flex items-start gap-3 rounded-xl border border-line bg-accent-soft px-4 py-3">
-          <ShoppingCart size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-          <div>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-accent-soft px-4 py-3">
+          <ShoppingCart size={18} className="shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0 flex-1">
             <p className="font-semibold">{fmt(t.products.cartsSummary, { n: carts.shops })}</p>
             <p className="text-[13px] text-muted">{t.products.cartsHint}</p>
           </div>
+          <CartShops label={t.products.cartShopsOpen} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3 text-[13px] font-semibold text-accent-fg hover:opacity-90" />
         </div>
       )}
 
       {products.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Stat label={t.products.statCatalog} value={products.length} />
-          <Stat label={t.products.statLow} value={lowCount} tone={lowCount ? "danger" : undefined} />
           <Stat label={t.products.statInCarts} value={carts.shops} tone={carts.shops ? "accent" : undefined} />
           <Stat label={t.products.statStockValue} value={formatAmount(stockValue)} />
         </div>
@@ -166,10 +152,7 @@ export default async function ProductsPage() {
                     <td className="px-3 py-3 text-right tabular-nums">
                       {cart ? (
                         <>
-                          <div className="inline-flex items-center gap-1 font-semibold text-accent">
-                            <ShoppingCart size={14} aria-hidden />
-                            {fmt(t.products.inCarts, { n: cart.shops })}
-                          </div>
+                          <CartShops productId={p.id} label={fmt(t.products.inCarts, { n: cart.shops })} />
                           <div className="text-[12px] text-muted">
                             {cart.quantity} {unit}
                           </div>
@@ -205,28 +188,23 @@ export default async function ProductsPage() {
       )}
 
       {products.length > 0 && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <SideCard Icon={Sparkles} title={t.products.improveTitle}>
-            {fixes.length === 0 ? (
-              <p className="flex items-start gap-2 text-success">
-                <CircleCheck size={18} className="mt-0.5 shrink-0" aria-hidden />
-                {t.products.improveDone}
-              </p>
-            ) : (
-              <>
-                <p className="text-muted">{t.products.improveLead}</p>
-                <ul className="flex flex-col gap-3">
-                  {fixes.map(({ Icon, text, items }) => (
-                    <FixRow key={text} Icon={Icon} text={fmt(text, { n: items.length })} items={items} t={t} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </SideCard>
-          <SideCard Icon={TrendingUp} title={t.products.topTitle}>
-            <TopProductsList items={top} t={t} empty={t.products.topEmpty} />
-          </SideCard>
-        </div>
+        <SideCard Icon={Sparkles} title={t.products.improveTitle}>
+          {fixes.length === 0 ? (
+            <p className="flex items-start gap-2 text-success">
+              <CircleCheck size={18} className="mt-0.5 shrink-0" aria-hidden />
+              {t.products.improveDone}
+            </p>
+          ) : (
+            <>
+              <p className="text-muted">{t.products.improveLead}</p>
+              <ul className="flex flex-col gap-3">
+                {fixes.map(({ Icon, text, items }) => (
+                  <FixRow key={text} Icon={Icon} text={fmt(text, { n: items.length })} items={items} t={t} />
+                ))}
+              </ul>
+            </>
+          )}
+        </SideCard>
       )}
     </section>
   );

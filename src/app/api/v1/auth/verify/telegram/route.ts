@@ -2,7 +2,6 @@ import { clientIp, fail, ok, readJson } from "@/lib/api";
 import { connectDb } from "@/lib/db";
 import { hit } from "@/lib/rateLimit";
 import { fieldErrors, phoneVerifyRequestSchema } from "@/lib/validation";
-import { Staff } from "@/models/Staff";
 import { User } from "@/models/User";
 import { phoneVerificationState, startPhoneVerification } from "@/server/phoneVerify";
 import { botUsername } from "@/server/telegram";
@@ -22,7 +21,7 @@ export async function POST(request: Request) {
     await connectDb();
     const [phoneOk, ipOk] = await Promise.all([hit(`tgverify:phone:${phone}`, 5, 15 * 60 * 1000), hit(`tgverify:ip:${clientIp(request)}`, 20, 60 * 60 * 1000)]);
     if (!phoneOk || !ipOk) return fail("TOO_MANY_ATTEMPTS");
-    if ((await User.exists({ phone })) || (await Staff.exists({ phone }))) return fail("PHONE_TAKEN", { phone: "PHONE_TAKEN" });
+    if (await User.exists({ phone })) return fail("PHONE_TAKEN", { phone: "PHONE_TAKEN" });
     const nonce = await startPhoneVerification(phone);
     return ok({ nonce, url: `https://t.me/${bot}?start=reg_${nonce}` });
   } catch (error) {

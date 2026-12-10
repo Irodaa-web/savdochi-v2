@@ -10,10 +10,10 @@ import type { AccountView } from "@/lib/auth/session";
 
 type Accounts = { items: AccountView[]; max: number };
 
-/** Hisob tagidagi izoh: rol (xodim — roli va kompaniya nomi). */
+/** Hisob tagidagi izoh: rol (do'kon, kompaniya yoki administrator). */
 export function useAccountLabel() {
   const { t } = useI18n();
-  return (a: Pick<AccountView, "role" | "isAdmin" | "staff" | "name">) => (a.staff ? `${t.staff.roles[a.staff.role]} · ${a.name}` : a.isAdmin ? t.admin.title : t.roles[a.role]);
+  return (a: Pick<AccountView, "role" | "isAdmin">) => (a.isAdmin ? t.admin.title : t.roles[a.role]);
 }
 
 /**
@@ -68,12 +68,12 @@ export function AccountSwitcher({ onCount }: { onCount?: (n: number) => void }) 
             role="menuitem"
             onClick={() => switchTo(acc.key)}
             disabled={busy !== null}
-            aria-label={fmt(a.switchTo, { name: acc.staff?.name ?? acc.name })}
+            aria-label={fmt(a.switchTo, { name: acc.name })}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left disabled:opacity-60"
           >
-            <Avatar name={acc.staff?.name ?? acc.name} src={acc.logo} size="sm" className="size-8 shrink-0" />
+            <Avatar name={acc.name} src={acc.logo} size="sm" className="size-8 shrink-0" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium">{acc.staff?.name ?? acc.name}</span>
+              <span className="block truncate text-[14px] font-medium">{acc.name}</span>
               <span className="block truncate text-[12px] text-muted">{label(acc)}</span>
             </span>
             {busy === acc.key && <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-accent border-r-transparent" aria-hidden />}
@@ -81,8 +81,8 @@ export function AccountSwitcher({ onCount }: { onCount?: (n: number) => void }) 
           <button
             type="button"
             onClick={() => remove(acc.key)}
-            aria-label={fmt(a.remove, { name: acc.staff?.name ?? acc.name })}
-            title={fmt(a.remove, { name: acc.staff?.name ?? acc.name })}
+            aria-label={fmt(a.remove, { name: acc.name })}
+            title={fmt(a.remove, { name: acc.name })}
             className="mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted opacity-60 transition hover:bg-danger-soft hover:text-danger hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
           >
             <X size={14} aria-hidden />

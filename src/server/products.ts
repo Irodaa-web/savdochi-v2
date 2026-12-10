@@ -225,15 +225,6 @@ async function announceSale(view: ProductView, before: ProductView["sale"]): Pro
   );
 }
 
-/** Faqat qoldiqni yangilash (omborchi). */
-export async function setProductStock(sellerId: string, id: string, stock: number): Promise<{ stock: number }> {
-  if (!isValidObjectId(id)) throw new AppError("NOT_FOUND");
-  await connectDb();
-  const res = await Product.updateOne({ _id: id, seller: sellerId, active: true }, { $set: { stock } });
-  if (!res.matchedCount) throw new AppError("NOT_FOUND");
-  return { stock };
-}
-
 /** Faqat egasi o'zgartira oladi. Topilmasa yoki egasi boshqa bo'lsa — null. */
 /** allowSale — tarifda aksiya bormi: yo'q bo'lsa yangi aksiya qo'yib/o'zgartirib bo'lmaydi (olib tashlash mumkin). */
 export async function updateProduct(sellerId: string, id: string, input: ProductInput, allowSale = true): Promise<ProductView | null> {
@@ -418,4 +409,30 @@ export async function cartStatsForSeller(sellerId: string): Promise<{ byProduct:
     Cart.distinct("buyer", match),
   ]);
   return { byProduct: new Map(rows.map((r) => [String(r._id), { shops: r.shops, quantity: r.quantity }])), shops: buyers.length };
+}
+
+export type CartShop = { id: string; name: string; logo: string; region: RegionCode; items: { productId: string; name: string; quantity: number; unit: string }[]; updatedAt: string };
+
+/**
+ * Kompaniya mahsulotlari qaysi do'konlar savatida turibdi (hali buyurtma qilinmagan): do'kon va undagi mahsulotlar.
+ * productId berilsa — faqat shu mahsulot. Bloklangan do'konlar ko'rsatilmaydi. Do'kon bilan bog'lanish uchun.
+ */
+export async function sellerCartShops(sellerId: string, productId?: string): Promise<CartShop[]> {
+  if (!isValidObjectId(sellerId) || (productId && !isValidObjectId(productId))) return [];
+  await connectDb();
+  const products = await Product.find({ seller: sellerId, active: true, ...(productId ? { _id: productId } : {}) }, { name: 1, unit: 1 }).lean();
+  if (!products.length) return [];
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+  const carts = await Cart.find({ "items.product": { $in: products.map((p) => p._id) } }, { buyer: 1, items: 1, updatedAt: 1 }).sort({ updatedAt: -1 }).limit(200).lean();
+  const buyers = await User.find({ _id: { $in: carts.map((c) => c.buyer) }, blocked: { $ne: true } }, { name: 1, logo: 1, region: 1 }).lean();
+  const buyerBy = new Map(buyers.map((b) => [String(b._id), b]));
+  return carts.flatMap((c) => {
+    const b = buyerBy.get(String(c.buyer));
+    if (!b) return [];
+    const items = c.items.flatMap((i) => {
+      const p = byId.get(String(i.product));
+      return p ? [{ productId: String(p._id), name: p.name, quantity: i.quantity, unit: p.unit }] : [];
+    });
+    return items.length ? [{ id: String(b._id), name: b.name, logo: b.logo ?? "", region: b.region, items, updatedAt: new Date(c.updatedAt).toISOString() }] : [];
+  });
 }

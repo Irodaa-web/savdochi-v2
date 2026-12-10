@@ -1,5 +1,4 @@
 import { jwtVerify, SignJWT } from "jose";
-import { STAFF_ROLES, type StaffRole } from "@/lib/staff";
 
 /**
  * Sessiya tokeni. Edge (middleware) va Node'da ishlaydi — faqat `jose`.
@@ -9,11 +8,8 @@ export const SESSION_COOKIE = "sv_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export type Role = "buyer" | "seller";
-/**
- * sub — hisob (kompaniya yoki do'kon) id'si. Xodim kirsa: st — xodim id'si, sr — roli
- * (v — xodimning authVersion'i; rol o'zgarsa u oshadi, shuning uchun sr eskirib qolmaydi).
- */
-export type TokenPayload = { sub: string; role: Role; v: number; st?: string; sr?: StaffRole };
+/** sub — hisob (kompaniya yoki do'kon) id'si, v — authVersion (parol o'zgarsa oshadi). */
+export type TokenPayload = { sub: string; role: Role; v: number };
 
 function secret(): Uint8Array {
   const value = process.env.AUTH_SECRET;
@@ -22,7 +18,7 @@ function secret(): Uint8Array {
 }
 
 export async function signToken(payload: TokenPayload): Promise<string> {
-  return new SignJWT({ role: payload.role, v: payload.v, ...(payload.st ? { st: payload.st, sr: payload.sr } : {}) })
+  return new SignJWT({ role: payload.role, v: payload.v })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
@@ -36,9 +32,9 @@ export async function verifyToken(token: string | undefined | null): Promise<Tok
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
     if (typeof payload.sub !== "string") return null;
     if (payload.role !== "buyer" && payload.role !== "seller") return null;
-    const staff = typeof payload.st === "string" && (STAFF_ROLES as readonly unknown[]).includes(payload.sr) ? { st: payload.st, sr: payload.sr as StaffRole } : {};
-    if (staff.st && payload.role !== "seller") return null;
-    return { sub: payload.sub, role: payload.role, v: Number(payload.v ?? 0), ...staff };
+    // Kompaniya xodimlari olib tashlangan: eski xodim tokenlari (st) endi yaroqsiz.
+    if (payload.st !== undefined) return null;
+    return { sub: payload.sub, role: payload.role, v: Number(payload.v ?? 0) };
   } catch {
     return null;
   }

@@ -3,7 +3,7 @@ import { pushSubSchema, pushUnsubSchema } from "@/lib/validation";
 import { parseBody, withUser } from "@/server/handler";
 import { pushPublicKey, removePushSub, savePushSub } from "@/server/push";
 
-/** Telefon/kompyuter bildirishnomalari: ochiq kalit (obuna uchun). Xodimlarga yopiq (lib/staff). */
+/** Telefon/kompyuter bildirishnomalari: ochiq kalit (obuna uchun). */
 export const GET = withUser(null, async () => ok({ publicKey: await pushPublicKey() }));
 
 /** Shu qurilmani bildirishnomalarga ulash. */

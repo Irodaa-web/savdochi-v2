@@ -32,6 +32,7 @@ export const NOTIFICATION_TYPES = [
   "verified",
   "inactivityWarning",
   "inactivityFinal",
+  "profileIncomplete",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

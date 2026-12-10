@@ -21,7 +21,7 @@ function errorText(errors: Record<string, string>, code: string | undefined): st
 }
 
 /** canSale — tarifda aksiya bormi (Premium); yo'q bo'lsa aksiya maydonlari yopiq, borini olib tashlash mumkin. */
-export function ProductForm({ product, canSale = true, owner = true }: { product?: ProductView; canSale?: boolean; owner?: boolean }) {
+export function ProductForm({ product, canSale = true }: { product?: ProductView; canSale?: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const errors = t.errors as Record<string, string>;
@@ -158,11 +158,9 @@ export function ProductForm({ product, canSale = true, owner = true }: { product
             {!canSale && (
               <p className="mt-1.5 text-[13px] font-semibold text-amber-700 dark:text-amber-300">
                 {t.plans.saleLocked}{" "}
-                {owner && (
-                  <Link href="/billing" className="underline">
-                    {t.plans.lockedCta}
-                  </Link>
-                )}
+                <Link href="/billing" className="underline">
+                  {t.plans.lockedCta}
+                </Link>
               </p>
             )}
           </div>

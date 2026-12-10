@@ -43,7 +43,7 @@ export function planPayMethods(): OnlineProvider[] {
 
 /** Kompaniya egasi "Payme/Click orqali to'lash"ni bosdi: hisob ochiladi va to'lov sahifasi manzili qaytadi. */
 export async function startPlanPayment(user: SessionUser, plan: PaidPlan, months: number, provider: OnlineProvider, origin: string): Promise<{ url: string }> {
-  if (user.role !== "seller" || user.staff) throw new AppError("FORBIDDEN");
+  if (user.role !== "seller") throw new AppError("FORBIDDEN");
   const c = config();
   const creds = provider === "payme" ? c.payme : c.click;
   if (!creds) throw new AppError("NOT_FOUND");

@@ -50,6 +50,8 @@ export interface UserDoc {
   inactiveAt: Date | null;
   /** Telefon raqami egasi tasdiqlangan vaqt (ro'yxatdan o'tishda SMS kod yoki Telegram orqali). null — tasdiqlanmagan (eski hisoblar). */
   phoneVerifiedAt?: Date | null;
+  /** Kompaniya profili to'liq emasligi haqida oxirgi eslatma (haftada ko'pi bilan bir marta). */
+  profileReminderAt?: Date | null;
   /** Nofaollik ogohlantirishlari qachon yuborilgani — takror yuborilmasligi uchun. */
   inactivity: { warned12At: Date | null; warned14At: Date | null };
   locale: "uz" | "ru" | "en";
@@ -139,6 +141,7 @@ const userSchema = new Schema<UserDoc>(
     inactive: { type: Boolean, default: false },
     inactiveAt: { type: Date, default: null },
     phoneVerifiedAt: { type: Date, default: null },
+    profileReminderAt: { type: Date, default: null },
     inactivity: {
       warned12At: { type: Date, default: null },
       warned14At: { type: Date, default: null },

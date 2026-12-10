@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifyToken } from "@/lib/auth/token";
-import { staffHome, staffPageAllowed } from "@/lib/staff";
 
 /**
  * Ilova kabi: kirmagan foydalanuvchi faqat landing (/welcome), kirish va ro'yxatdan o'tish sahifalarini ko'radi.
@@ -31,12 +30,6 @@ export async function middleware(request: NextRequest) {
   const adding = request.nextUrl.searchParams.get("add") === "1" && (pathname === "/login" || pathname === "/register");
   if (session && isAuthPage && !adding) {
     return NextResponse.redirect(new URL("/", request.url));
-  }
-  // Kompaniya xodimi: roliga ochiq bo'lmagan sahifa — o'z bosh sahifasiga. Bosh sahifa ham shu yerga.
-  // (Rol tokenda; rol o'zgarsa xodim sessiyasi bekor qilinadi. API alohida, bazadagi rol bo'yicha tekshiriladi.)
-  if (session?.sr) {
-    const home = staffHome[session.sr];
-    if (pathname !== home && (pathname === "/" || !staffPageAllowed(session.sr, pathname))) return NextResponse.redirect(new URL(home, request.url));
   }
   // Joriy yo'l sahifalar uchun (masalan, administratorni faqat admin bo'limlarida ushlab turish — (app)/layout).
   const headers = new Headers(request.headers);

@@ -1,6 +1,5 @@
 import { CreditCard, LifeBuoy } from "lucide-react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { PlanCards } from "@/components/plans/PlanCards";
 import { PageTitle } from "@/components/ui/Card";
 import { fmt, formatDateTime } from "@/i18n/format";
@@ -18,10 +17,9 @@ import { planPaymentState, planPayMethods } from "@/server/planPay";
 
 export const metadata = { title: "Tarif" };
 
-/** Kompaniya egasi: joriy tarif, foydalanish va tariflar taqqoslanishi. Xodimlar bu sahifani ko'rmaydi. */
+/** Kompaniya: joriy tarif, foydalanish va tariflar taqqoslanishi. */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   const user = await requireUser("seller");
-  if (user.staff) redirect("/");
   const locale = await getLocale();
   const t = getDictionary(locale);
   const p = t.plans;
@@ -35,9 +33,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const spec = PLANS[user.plan];
   const left = daysLeft(user);
   const until = user.plan !== "free" && user.subscriptionUntil ? fmt(p.until, { date: formatDateTime(user.subscriptionUntil, locale, false) }) : user.plan !== "free" ? p.unlimited : null;
-  // Chegara 0 (Bepulda xodim yo'q) — "0 / 0" va qizil chiziq o'rniga oddiy izoh.
-  const of = (n: number, limit: number | null) => (limit === null ? fmt(p.ofUnlimited, { n }) : limit === 0 ? p.staffNone : fmt(p.of, { n, limit }));
-  const meter = (n: number, limit: number) => Math.min(100, Math.round((n / limit) * 100));
+  // Mahsulotlar: tarif chegarasiga nisbatan foydalanish (cheksiz tarifda — faqat soni).
+  const limit = spec.products;
+  const used = usage.products;
 
   return (
     <section className="flex flex-col gap-5">
@@ -57,24 +55,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="flex flex-col gap-3">
           <span className="text-[12px] font-semibold tracking-wider text-muted uppercase">{p.usage}</span>
-          {(
-            [
-              [p.usageProducts, usage.products, spec.products],
-              [p.usageStaff, usage.staff, spec.staff],
-            ] as const
-          ).map(([label, n, limit]) => (
-            <div key={label} className="flex flex-col gap-1.5">
-              <span className="flex justify-between gap-3 text-[14px]">
-                <span>{label}</span>
-                <span className={limit === 0 ? "text-muted" : "font-semibold tabular-nums"}>{of(n, limit)}</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="flex justify-between gap-3 text-[14px]">
+              <span>{p.usageProducts}</span>
+              <span className="font-semibold tabular-nums">{limit === null ? fmt(p.ofUnlimited, { n: used }) : fmt(p.of, { n: used, limit })}</span>
+            </span>
+            {limit !== null && (
+              <span className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <span className={`block h-full rounded-full ${used < limit ? "bg-accent" : "bg-danger"}`} style={{ width: `${Math.min(100, Math.round((used / limit) * 100))}%` }} />
               </span>
-              {limit !== null && limit > 0 && (
-                <span className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-                  <span className={`block h-full rounded-full ${n < limit ? "bg-accent" : "bg-danger"}`} style={{ width: `${meter(n, limit)}%` }} />
-                </span>
-              )}
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       </div>
 

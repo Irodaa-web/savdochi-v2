@@ -14,15 +14,13 @@ export type PlanSpec = {
   price: number;
   /** Faol mahsulotlar soni chegarasi (null — cheksiz). */
   products: number | null;
-  /** Xodimlar soni chegarasi (null — cheksiz). */
-  staff: number | null;
   features: readonly PlanFeature[];
 };
 
 export const PLANS: Record<PlanCode, PlanSpec> = {
-  free: { price: 0, products: 10, staff: 0, features: [] },
-  standard: { price: 99_000, products: 100, staff: 2, features: ["analytics", "telegram"] },
-  premium: { price: 249_000, products: null, staff: null, features: ["analytics", "telegram", "excel", "sale", "boost"] },
+  free: { price: 0, products: 10, features: [] },
+  standard: { price: 99_000, products: 100, features: ["analytics", "telegram"] },
+  premium: { price: 249_000, products: null, features: ["analytics", "telegram", "excel", "sale", "boost"] },
 };
 
 /** Yangi kompaniyaga bepul Premium sinov muddati. */

@@ -7,7 +7,7 @@ import { daysLeft, PLAN_WARN_DAYS } from "@/lib/plans";
 
 /** Kompaniya egasiga: Premium sinov muddati qancha qoldi yoki pullik tarif tugashiga oz qoldi. */
 export function PlanBanner({ user, t }: { user: SessionUser; t: Dictionary }) {
-  if (user.role !== "seller" || user.staff) return null;
+  if (user.role !== "seller") return null;
   const left = daysLeft(user);
   if (left === null) return null;
   const text = user.planTrial ? fmt(t.plans.trialBanner, { n: left }) : left <= PLAN_WARN_DAYS ? fmt(t.plans.endingBanner, { plan: t.plans.names[user.plan], n: left }) : null;

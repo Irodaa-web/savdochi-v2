@@ -4,7 +4,6 @@ import { startSession } from "@/lib/auth/session";
 import { connectDb } from "@/lib/db";
 import { hit } from "@/lib/rateLimit";
 import { fieldErrors, registerSchema } from "@/lib/validation";
-import { Staff } from "@/models/Staff";
 import { User } from "@/models/User";
 import { smsEnabled, verifyCode } from "@/server/sms";
 import { consumePhoneVerification } from "@/server/phoneVerify";
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
     const sms = smsEnabled();
     let phoneVerified = false;
     if (telegram || sms) {
-      if ((await User.exists({ phone: input.phone })) || (await Staff.exists({ phone: input.phone }))) return fail("PHONE_TAKEN", { phone: "PHONE_TAKEN" });
+      if (await User.exists({ phone: input.phone })) return fail("PHONE_TAKEN", { phone: "PHONE_TAKEN" });
       if (input.verification && telegram) {
         if (!(await consumePhoneVerification(input.verification, input.phone))) return fail("INVALID_INPUT", { code: "verificationRequired" });
       } else if (input.code && sms) {

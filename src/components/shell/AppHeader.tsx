@@ -1,15 +1,15 @@
 "use client";
 
 import clsx from "clsx";
-import { Menu, MessageSquare, Search, ShoppingCart } from "lucide-react";
+import { Menu, MessageSquare, Search, Settings, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ThemeToggle } from "@/components/Preferences";
+import { Avatar } from "@/components/ui/Avatar";
 import { Logo } from "@/components/ui/Logo";
 import { useI18n } from "@/i18n/client";
 import type { SessionUser } from "@/lib/auth/session";
 import { homePath } from "@/lib/navigation";
-import { staffPageAllowed } from "@/lib/staff";
 import { AccountMenu } from "./AccountMenu";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationsMenu } from "./NotificationsMenu";
@@ -25,6 +25,7 @@ export function AppHeader({ user }: { user: SessionUser }) {
   const { t } = useI18n();
   const [badges, refreshBadges] = useBadges();
   const { drawer, setDrawer } = useShell();
+  const companyOwner = user.role === "seller" && !user.isAdmin;
 
   return (
     <header className="sticky top-0 z-30 text-text">
@@ -50,7 +51,7 @@ export function AppHeader({ user }: { user: SessionUser }) {
           <Logo markOnly />
         </Link>
 
-        {/* Administrator — foydalanuvchilarni qidiradi; omborchi katalog (narxlar)ni ko'rmaydi — qidiruv yo'q. */}
+        {/* Administrator — foydalanuvchilarni qidiradi; qolganlar — mahsulot va kompaniyalarni. */}
         {user.isAdmin ? (
           <form action="/admin/users" role="search" className="min-w-0 flex-1 lg:max-w-xl">
             <label className="flex h-10 items-center gap-2 rounded-xl border border-[var(--c-glass-border)] bg-[var(--c-glass-strong)] px-3 text-muted transition-all focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15 hover:border-accent/40">
@@ -58,8 +59,6 @@ export function AppHeader({ user }: { user: SessionUser }) {
               <input name="q" type="search" placeholder={t.adminNav.searchUsers} aria-label={t.adminNav.searchUsers} className="focus-none min-w-0 flex-1 bg-transparent text-[14px] text-text outline-none placeholder:text-muted" />
             </label>
           </form>
-        ) : user.staff?.role === "warehouse" ? (
-          <div className="min-w-0 flex-1" />
         ) : (
           <Suspense fallback={<div className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--c-glass-border)] bg-[var(--c-glass-strong)] lg:max-w-xl" />}>
             <GlobalSearch className="min-w-0 flex-1 lg:max-w-xl" />
@@ -67,7 +66,7 @@ export function AppHeader({ user }: { user: SessionUser }) {
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {!user.isAdmin && (!user.staff || staffPageAllowed(user.staff.role, "/chat")) && (
+          {!user.isAdmin && (
             <Link href="/chat" aria-label={t.header.chat} title={t.header.chat} className={clsx(headerIconClass, "relative hidden md:flex")}>
               <MessageSquare size={20} aria-hidden />
               <CountBadge count={badges.chats} />
@@ -80,8 +79,21 @@ export function AppHeader({ user }: { user: SessionUser }) {
               <CountBadge count={badges.cart} />
             </Link>
           )}
+          {companyOwner && (
+            <Link href="/settings" aria-label={t.header.settings} title={t.header.settings} className={headerIconClass}>
+              <Settings size={20} aria-hidden />
+            </Link>
+          )}
           <ThemeToggle className={clsx(headerIconClass, "hidden md:flex")} />
-          <AccountMenu user={user} />
+          {/* Kompaniya: rasm bosilsa — to'g'ridan-to'g'ri Profil (hisoblar va chiqish ham o'sha yerda). */}
+          {companyOwner ? (
+            <Link href="/profile" aria-label={t.header.profile} className="ml-1.5 flex items-center gap-2 rounded-full py-1 pr-1 pl-1 transition-colors hover:bg-surface-2/80 sm:pr-3">
+              <Avatar name={user.name} src={user.logo} size="sm" circle className="size-9" />
+              <span className="hidden text-[14px] font-semibold sm:inline">{t.header.profile}</span>
+            </Link>
+          ) : (
+            <AccountMenu user={user} />
+          )}
         </div>
       </div>
     </header>

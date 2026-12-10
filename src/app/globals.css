@@ -32,6 +32,7 @@
   --c-btn-from: #2563eb;
   --c-btn-to: #1d4ed8;
   --c-chart: #2563eb;
+  --c-chart-2: #f47230;
   --c-chart-axis: #c3cede;
   --c-danger: #c4271c;
   --c-danger-soft: #fdeeee;
@@ -78,6 +79,8 @@
     --c-btn-from: #6aa5ff;
     --c-btn-to: #4d8af5;
     --c-chart: #4682f0;
+  --c-chart-2: #e76624;
+    --c-chart-2: #e76624;
     --c-chart-axis: #2c3b57;
     --c-danger: #ff8a80;
     --c-danger-soft: #3a1a1d;
@@ -124,6 +127,7 @@
   --c-btn-from: #6aa5ff;
   --c-btn-to: #4d8af5;
   --c-chart: #4682f0;
+  --c-chart-2: #e76624;
   --c-chart-axis: #2c3b57;
   --c-danger: #ff8a80;
   --c-danger-soft: #3a1a1d;
@@ -175,6 +179,7 @@
   --color-accent-soft: var(--c-accent-soft);
   --color-accent-2: var(--c-accent-2);
   --color-chart: var(--c-chart);
+  --color-chart-2: var(--c-chart-2);
   --color-chart-axis: var(--c-chart-axis);
   --color-danger: var(--c-danger);
   --color-danger-soft: var(--c-danger-soft);
