@@ -2,7 +2,7 @@ import { clientIp, fail, ok, readJson } from "@/lib/api";
 import { rememberAdminSession, startSession } from "@/lib/auth/session";
 import { hit } from "@/lib/rateLimit";
 import { audit } from "@/server/notify";
-import { ensureDemo } from "@/server/demo";
+import { DEMO_KEYS, ensureDemo } from "@/server/demo";
 import { withUser } from "@/server/handler";
 
 /**
@@ -11,7 +11,8 @@ import { withUser } from "@/server/handler";
  */
 export const POST = withUser("admin", async (user, request) => {
   const body = (await readJson(request)) as { role?: string } | null;
-  const role = body?.role === "seller" ? "seller" : body?.role === "buyer" ? "buyer" : null;
+  // role: "buyer" — demo do'kon, "seller" / "seller2" — demo kompaniyalar.
+  const role = DEMO_KEYS.find((k) => k === body?.role) ?? null;
   if (!role) return fail("INVALID_INPUT");
   if (!(await hit(`demo-login:${user.id}`, 30, 60 * 60 * 1000))) return fail("TOO_MANY_ATTEMPTS");
   const demo = await ensureDemo(role);

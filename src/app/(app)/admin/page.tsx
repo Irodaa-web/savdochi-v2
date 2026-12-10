@@ -10,6 +10,7 @@ import { getDictionary, getLocale } from "@/i18n/server";
 import { requireAdmin } from "@/lib/auth/guard";
 import { formatAmount } from "@/lib/catalog";
 import { adminOverview } from "@/server/admin";
+import { demoAccounts } from "@/server/demo";
 
 export const metadata = { title: "Administrator" };
 
@@ -19,7 +20,7 @@ export default async function AdminHome() {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const a = t.adminPanel;
-  const o = await adminOverview();
+  const [o, demo] = await Promise.all([adminOverview(), demoAccounts()]);
   const sum = (n: number) => formatAmount(n);
   const chart = o.trend.map((d) => ({ ...d, label: formatDay(d.day, locale, "short"), full: formatDay(d.day, locale, "long") }));
 
@@ -39,6 +40,11 @@ export default async function AdminHome() {
   return (
     <section className="flex flex-col gap-5">
       <PageTitle lead={a.homeLead}>{a.homeTitle}</PageTitle>
+
+      {/* Sinov hisoblari — panellarni o'zi sinab ko'rish uchun eng tepada (to'liq ro'yxat: /admin/demo). */}
+      <SideCard Icon={FlaskConical} title={a.demoTitle} action={<Link href="/admin/demo" className="text-[13px] font-semibold text-accent hover:underline">{a.all}</Link>}>
+        <DemoLogin accounts={demo} compact />
+      </SideCard>
 
       {todo.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-3">
@@ -109,10 +115,6 @@ export default async function AdminHome() {
           </ul>
         </SideCard>
       </div>
-
-      <SideCard Icon={FlaskConical} title={a.demoTitle}>
-        <DemoLogin />
-      </SideCard>
 
       <SideCard Icon={ServerCog} title={a.systemTitle}>
         <ul className="grid gap-3 md:grid-cols-2">

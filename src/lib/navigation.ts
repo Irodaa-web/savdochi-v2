@@ -10,6 +10,7 @@ import {
   Crown,
   CupSoda,
   FileSpreadsheet,
+  FlaskConical,
   Heart,
   Home,
   LayoutDashboard,
@@ -160,6 +161,7 @@ export const adminNav: SideGroup[] = [
       { href: "/admin/billing", Icon: Wallet, label: (t) => t.adminNav.billing, badge: "planRequests" },
       { href: "/admin/tickets", Icon: LifeBuoy, label: (t) => t.adminNav.tickets, badge: "tickets" },
       { href: "/admin/audit", Icon: ScrollText, label: (t) => t.adminNav.audit },
+      { href: "/admin/demo", Icon: FlaskConical, label: (t) => t.adminNav.demo },
     ],
   },
 ];

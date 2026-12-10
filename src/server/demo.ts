@@ -36,10 +36,30 @@ async function syncDemoCatalog() {
   }
 }
 
-/** Demo hisoblar va namuna ma'lumotlarni yaratadi (bir marta). Demo foydalanuvchini qaytaradi. */
-export async function ensureDemo(role: "buyer" | "seller") {
+export type DemoKey = keyof typeof DEMO;
+export const DEMO_KEYS = Object.keys(DEMO) as DemoKey[];
+
+/** Admin "Sinov hisoblari" sahifasi uchun: demo hisoblar va ulardagi ma'lumotlar soni (hali yaratilmagan bo'lsa — 0). */
+export async function demoAccounts(): Promise<{ key: DemoKey; name: string; role: "buyer" | "seller"; products: number; orders: number; exists: boolean }[]> {
   await connectDb();
-  const existing = await User.findOne({ phone: role === "seller" ? DEMO.seller.phone : DEMO.buyer.phone });
+  const users = await User.find({ phone: { $in: DEMO_KEYS.map((k) => DEMO[k].phone) }, demo: true }, { phone: 1 }).lean();
+  const idOf = new Map(users.map((u) => [u.phone, u._id]));
+  return Promise.all(
+    DEMO_KEYS.map(async (key) => {
+      const id = idOf.get(DEMO[key].phone);
+      const role = key === "buyer" ? "buyer" : "seller";
+      const [products, orders] = id
+        ? await Promise.all([role === "seller" ? Product.countDocuments({ seller: id, active: true }) : 0, Order.countDocuments(role === "seller" ? { seller: id } : { buyer: id })])
+        : [0, 0];
+      return { key, name: DEMO[key].name, role, products, orders, exists: Boolean(id) } as const;
+    }),
+  );
+}
+
+/** Demo hisoblar va namuna ma'lumotlarni yaratadi (bir marta). Tanlangan demo hisobni qaytaradi. */
+export async function ensureDemo(key: DemoKey) {
+  await connectDb();
+  const existing = await User.findOne({ phone: DEMO[key].phone, demo: true });
   if (existing) {
     await syncDemoCatalog();
     return existing;
@@ -115,5 +135,5 @@ export async function ensureDemo(role: "buyer" | "seller") {
     { conversation: conv._id, sender: seller!._id, text: "Ertaga 10:00 da yetkazamiz.", createdAt: new Date(Date.now() - 60_000) },
   ]);
 
-  return role === "seller" ? seller! : buyer!;
+  return key === "seller" ? seller! : key === "seller2" ? seller2! : buyer!;
 }
