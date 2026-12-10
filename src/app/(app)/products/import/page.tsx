@@ -8,7 +8,7 @@ import { PlanLocked } from "@/components/plans/PlanLocked";
 import { ImportForm } from "./ImportForm";
 
 export default async function ImportProductsPage() {
-  const user = await requireUser("seller", { staff: ["manager"] });
+  const user = await requireUser("seller");
   const t = getDictionary(await getLocale());
   const p = t.products;
   // Excel'dan yuklash — Premium tarif imkoniyati.
@@ -20,7 +20,7 @@ export default async function ImportProductsPage() {
           {p.title}
         </Link>
         <h1 className="text-2xl font-bold tracking-tight">{p.importTitle}</h1>
-        <PlanLocked feature="excel" t={t} owner={!user.staff} />
+        <PlanLocked feature="excel" t={t} />
       </section>
     );
   // Ustunlar tartibi importdagi maydonlar bilan bir xil; birinchi uchtasi majburiy.

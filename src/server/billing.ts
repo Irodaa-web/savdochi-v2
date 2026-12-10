@@ -74,7 +74,7 @@ export type PlanOrderView = {
 };
 
 function owner(user: SessionUser): string {
-  if (user.role !== "seller" || user.staff) throw new AppError("FORBIDDEN");
+  if (user.role !== "seller") throw new AppError("FORBIDDEN");
   return user.id;
 }
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, Package, ReceiptText, Settings2, UserRound, Users } from "lucide-react";
+import { ArrowLeft, ExternalLink, Package, ReceiptText, Settings2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StatusPill } from "@/components/orders/StatusPill";
@@ -24,7 +24,6 @@ export default async function AdminUser({ params }: { params: Promise<{ id: stri
   if (!u) notFound();
   const seller = u.role === "seller";
   const dash = (v: string) => v || "—";
-  const staffRoles = t.staff.roles as Record<string, string>;
 
   const info: [string, string][] = [
     [t.auth.phone, `${formatPhone(u.phone)} · ${u.phoneVerified ? a.phoneVerified : a.phoneUnverified}`],
@@ -41,7 +40,7 @@ export default async function AdminUser({ params }: { params: Promise<{ id: stri
     [a.statOrders, String(u.stats.orders)],
     [seller ? a.statSales : a.statSpend, `${formatAmount(u.stats.value)} ${t.common.sum}`],
     [seller ? a.statClients : a.statSuppliers, String(u.stats.partners)],
-    ...(seller ? ([[a.statProducts, String(u.stats.products)], [a.statStaff, String(u.stats.staff)]] as [string, string][]) : []),
+    ...(seller ? ([[a.statProducts, String(u.stats.products)]] as [string, string][]) : []),
     [a.statTickets, String(u.stats.openTickets)],
   ];
 
@@ -157,21 +156,6 @@ export default async function AdminUser({ params }: { params: Promise<{ id: stri
                   ))}
                 </ul>
               )}
-            </SideCard>
-          )}
-
-          {seller && u.staff.length > 0 && (
-            <SideCard Icon={Users} title={t.staff.title}>
-              <ul className="flex flex-col gap-2">
-                {u.staff.map((s) => (
-                  <li key={s.phone} className="flex flex-wrap items-center gap-2 text-[14px]">
-                    <b>{s.name}</b>
-                    <Pill>{staffRoles[s.role] ?? s.role}</Pill>
-                    {s.blocked && <Pill tone="danger">{t.admin.blocked}</Pill>}
-                    <span className="text-muted">{formatPhone(s.phone)}</span>
-                  </li>
-                ))}
-              </ul>
             </SideCard>
           )}
         </div>

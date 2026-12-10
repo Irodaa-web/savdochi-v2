@@ -1,54 +1,49 @@
-import clsx from "clsx";
-import { AlertTriangle, Plus, Warehouse } from "lucide-react";
+import { AlertTriangle, Map as MapIcon, MapPin, Plus, Warehouse } from "lucide-react";
 import Link from "next/link";
-import { DailySalesChart } from "@/components/dashboard/DailySalesChart";
-import { TopProductsList } from "@/components/dashboard/TopProductsList";
+import { after } from "next/server";
 import { PaymentPill, StatusPill } from "@/components/orders/StatusPill";
 import { Welcome } from "@/components/Welcome";
 import { Alert } from "@/components/ui/Alert";
-import { Card, Stat } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { LinkButton } from "@/components/ui/LinkButton";
-import { fmt, formatDateTime, formatDay } from "@/i18n/format";
+import { fmt } from "@/i18n/format";
 import { getDictionary, getLocale } from "@/i18n/server";
 import { requireUser } from "@/lib/auth/guard";
 import { VerifyBanner } from "@/components/seller/VerifyBanner";
 import { PlanBanner } from "@/components/plans/PlanBanner";
-import { FirstSteps } from "@/components/seller/FirstSteps";
 import { formatAmount } from "@/lib/catalog";
 import { listDebts } from "@/server/debts";
 import { sellerOnlineMethods } from "@/server/onlinePay";
 import { listOrders } from "@/server/orders";
 import { listSellerProducts } from "@/server/products";
-import { sellerReport } from "@/server/reports";
+import { remindIncompleteProfile } from "@/server/profileReminder";
+import { shopsMapStats } from "@/server/shopsMap";
 import { lowStockAcrossPartners } from "@/server/stock";
 
-const PERIODS = [7, 30, 90] as const;
-
-/** Kompaniya bosh sahifasi: e'tibor talab qiladigan ishlar va hisobot. */
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+/**
+ * Kompaniya bosh sahifasi: e'tibor talab qiladigan ishlar, do'konlar xaritasi va mahsulotlar.
+ * Savdo hisoboti va statistika — Analitika bo'limida.
+ */
+export default async function DashboardPage() {
   const user = await requireUser("seller");
-  const locale = await getLocale();
-  const t = getDictionary(locale);
-  const daysParam = (await searchParams).days;
-  const days = PERIODS.find((d) => String(d) === daysParam) ?? 30;
-  const [products, report, open, partnerLow, debts] = await Promise.all([
+  const t = getDictionary(await getLocale());
+  const [products, open, partnerLow, debts, onlineMethods, mapStats] = await Promise.all([
     listSellerProducts(user.id),
-    sellerReport(user.id, days),
     listOrders(user, { status: "open", limit: 8 }),
     lowStockAcrossPartners(user.id),
     listDebts(user),
+    sellerOnlineMethods(user.id),
+    shopsMapStats(user.demo),
   ]);
-  const onlineMethods = await sellerOnlineMethods(user.id);
   const lowOwn = products.filter((p) => p.stock < p.minOrder);
-  // Sana matnlari serverda: brauzer bilan bir xil chiqadi (hydration mos keladi).
-  const chartDays = report.daily.map((d) => ({ ...d, label: formatDay(d.day, locale, "short"), full: formatDay(d.day, locale, "long") }));
+  // Profil to'liq bo'lmasa — haftada bir marta bildirishnoma (sahifani kutdirmaydi).
+  after(() => remindIncompleteProfile(user.id));
 
   return (
     <div className="flex flex-col gap-5">
       <Welcome user={user} />
       <VerifyBanner user={user} t={t} />
       <PlanBanner user={user} t={t} />
-      <FirstSteps user={user} t={t} />
       {onlineMethods.length === 0 && (
         <Alert tone="info">
           {t.onlinePay.connectHint}{" "}
@@ -65,33 +60,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{t.dashboard.report}</h2>
-        <nav className="flex gap-1" aria-label={t.dashboard.period}>
-          {PERIODS.map((d) => (
-            <Link key={d} href={`/dashboard?days=${d}`} aria-current={d === days ? "page" : undefined} className={clsx("rounded-full border px-3 py-1 text-[13px] font-medium", d === days ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface")}>
-              {fmt(t.dashboard.days, { n: d })}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t.dashboard.orders} value={report.totalOrders} />
-        <Stat label={t.dashboard.value} value={formatAmount(report.orderValue)} />
-        <Stat label={t.dashboard.paid} value={formatAmount(report.paidValue)} tone="success" />
-        <Stat label={t.dashboard.unpaid} value={formatAmount(report.unpaidValue)} tone={report.unpaidValue ? "danger" : undefined} />
-      </div>
-
-      {report.totalOrders > 0 && (
-        <Card>
-          <DailySalesChart key={days} days={chartDays} />
-          {(!user.staff || user.staff.role === "manager") && (
-            <Link href={days === 30 ? "/analytics" : `/analytics?period=${days}`} className="mt-3 inline-flex text-[13px] font-semibold text-accent hover:underline">
-              {t.analytics.more} →
-            </Link>
-          )}
-        </Card>
-      )}
+      {/* Do'konlar xaritasi: hamkorlar, yangi do'konlar va OpenStreetMap'dagi do'konlar. */}
+      <section className="glass-card relative flex flex-col gap-4 overflow-hidden rounded-2xl p-5 sm:flex-row sm:items-center">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+          <MapIcon size={24} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-semibold">{t.map.cardTitle}</h2>
+          <p className="mt-1 text-[14px] text-muted">{t.map.cardText}</p>
+          <p className="mt-1.5 text-[13px] font-medium">{fmt(t.map.cardStats, { total: mapStats.total, mapped: mapStats.mapped })}</p>
+        </div>
+        <LinkButton href="/map" className="shrink-0">
+          <MapPin size={16} aria-hidden />
+          {t.map.open}
+        </LinkButton>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-2.5">
@@ -124,29 +107,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="text-[14px] text-muted">{t.dashboard.partnerStockEmpty}</p>
           ) : (
             partnerLow.map((p) => (
-              <Link key={p.buyerId} href={`/partners/${p.buyerId}`} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-surface-2">
+              <Link key={p.buyerId} href={`/analytics?shop=${p.buyerId}`} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-surface-2">
                 <span className="truncate">{p.buyerName}</span>
                 <span className="text-[13px] font-semibold text-danger">{fmt(t.stock.lowCount, { n: p.items })}</span>
-              </Link>
-            ))
-          )}
-        </Card>
-
-        <Card className="flex flex-col gap-3">
-          <h3 className="font-semibold">{t.dashboard.top}</h3>
-          <TopProductsList items={report.topProducts} t={t} empty="—" />
-          <p className="mt-1 text-[13px] text-muted">{fmt(t.dashboard.repeat, { n: report.repeatPartners })}</p>
-        </Card>
-
-        <Card className="flex flex-col gap-2">
-          <h3 className="font-semibold">{t.dashboard.inactive}</h3>
-          {report.inactive.length === 0 ? (
-            <p className="text-[14px] text-muted">{t.dashboard.inactiveEmpty}</p>
-          ) : (
-            report.inactive.map((p) => (
-              <Link key={p.id} href={`/partners/${p.id}`} className="flex justify-between gap-2 rounded-lg px-2 py-1.5 text-[14px] hover:bg-surface-2">
-                <span className="truncate">{p.name}</span>
-                <span className="text-muted">{fmt(t.dashboard.daysAgo, { n: p.days })}</span>
               </Link>
             ))
           )}
@@ -176,7 +139,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </LinkButton>
         </div>
       </Card>
-      <p className="text-[12px] text-muted">{fmt(t.dashboard.updated, { time: formatDateTime(new Date(), locale) })}</p>
     </div>
   );
 }

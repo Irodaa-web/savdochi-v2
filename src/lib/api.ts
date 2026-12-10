@@ -22,7 +22,6 @@ export type ApiErrorCode =
   | "INVALID_STATE"
   | "PLAN_LIMIT"
   | "PLAN_FEATURE"
-  | "STAFF_SEAT"
   | "NOT_PARTNER"
   | "UPLOAD_DISABLED"
   | "CREDIT_LIMIT"
@@ -30,8 +29,7 @@ export type ApiErrorCode =
   | "SMS_DISABLED"
   | "TELEGRAM_DISABLED"
   | "CODE_INVALID"
-  | "ACCOUNT_INACTIVE"
-  | "COMPANY_INACTIVE";
+  | "ACCOUNT_INACTIVE";
 
 const STATUS: Record<ApiErrorCode, number> = {
   FORBIDDEN: 403,
@@ -48,7 +46,6 @@ const STATUS: Record<ApiErrorCode, number> = {
   INVALID_STATE: 409,
   PLAN_LIMIT: 402,
   PLAN_FEATURE: 402,
-  STAFF_SEAT: 403,
   NOT_PARTNER: 403,
   UPLOAD_DISABLED: 503,
   CREDIT_LIMIT: 409,
@@ -57,7 +54,6 @@ const STATUS: Record<ApiErrorCode, number> = {
   TELEGRAM_DISABLED: 404,
   CODE_INVALID: 400,
   ACCOUNT_INACTIVE: 403,
-  COMPANY_INACTIVE: 403,
 };
 
 /** Biznes qoidasi buzilganda server funksiyalari tashlaydigan xato. */

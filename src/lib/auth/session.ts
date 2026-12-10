@@ -3,10 +3,8 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { connectDb } from "@/lib/db";
-import { effectivePlan, PLANS, type PlanCode } from "@/lib/plans";
+import { effectivePlan, type PlanCode } from "@/lib/plans";
 import type { RegionCode } from "@/lib/regions";
-import type { StaffRole } from "@/lib/staff";
-import { Staff } from "@/models/Staff";
 import { User, type Verification } from "@/models/User";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, signToken, verifyToken, type Role } from "./token";
 
@@ -27,8 +25,6 @@ export type SessionUser = {
   planTrial: boolean;
   /** Hisob rasmi (kompaniya logotipi / do'kon rasmi). "" — yo'q. */
   logo: string;
-  /** Kompaniya xodimi kirgan bo'lsa: kim va qanday rolda. null — hisob egasi. */
-  staff: { id: string; name: string; role: StaffRole } | null;
 };
 
 function adminPhones(): Set<string> {
@@ -57,31 +53,21 @@ async function resolveToken(token: string | undefined): Promise<SessionUser | nu
   const payload = await verifyToken(token);
   if (!payload) return null;
   // Har sahifa bazaga alohida bormasligi uchun: qisqa muddatli xotira (bloklash/parol almashtirish ≤20 s da kuchga kiradi).
-  const key = payload.st ? `${payload.sub}:staff:${payload.st}:${payload.v}` : `${payload.sub}:${payload.v}`;
+  const key = `${payload.sub}:${payload.v}`;
   const hit = sessionCache.get(key);
   if (hit && hit.until > Date.now()) return hit.user;
   await connectDb();
-  const [user, staff] = await Promise.all([
-    User.findById(payload.sub).lean(),
-    payload.st ? Staff.findOne({ _id: payload.st, company: payload.sub }).lean() : null,
-  ]);
-  // Xodim: kompaniya hisobi faol bo'lishi, xodim bloklanmagan va sessiyasi eskirmagan bo'lishi kerak.
-  const valid = payload.st
-    ? user && user.role === "seller" && !user.blocked && !user.inactive && !user.demo && staff && !staff.blocked && staff.authVersion === payload.v
-    : user && !user.blocked && !user.inactive && user.authVersion === payload.v;
-  if (!user || !valid || (staff && !(await staffSeatOk(user, staff)))) {
+  const user = await User.findById(payload.sub).lean();
+  const valid = user && !user.blocked && !user.inactive && user.authVersion === payload.v;
+  if (!user || !valid) {
     sessionCache.delete(key);
     return null;
   }
   // Faollik: sessiya ishlatilsa ham hisob faol hisoblanadi (15 kunlik nofaollik — lib/inactivity).
   // Bazaga yozish ko'pi bilan har ACTIVITY_REFRESH_MS da bir marta; o'qish allaqachon yuklangan hujjatdan.
   const lastActive = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
-  // Xodim ishlasa — kompaniya ham faol hisoblanadi (ega kirmasa ham hisob nofaol bo'lib qolmaydi).
   if (Date.now() - lastActive > ACTIVITY_REFRESH_MS) touchLater(user._id);
-  if (staff && Date.now() - (staff.lastActiveAt ? new Date(staff.lastActiveAt).getTime() : 0) > ACTIVITY_REFRESH_MS) {
-    void Staff.updateOne({ _id: staff._id }, { $set: { lastActiveAt: new Date() } }).catch(() => undefined);
-  }
-  const view = { ...toSessionUser(user), ...(staff ? { staff: { id: String(staff._id), name: staff.name, role: staff.role }, isAdmin: false } : {}) };
+  const view = toSessionUser(user);
   if (sessionCache.size > 1000) sessionCache.clear();
   sessionCache.set(key, { user: view, until: Date.now() + SESSION_CACHE_MS });
   return view;
@@ -105,18 +91,6 @@ function touchLater(userId: unknown): void {
 }
 const sessionCache = new Map<string, { user: SessionUser; until: number }>();
 
-/**
- * Xodim kompaniya tarifidagi o'rinlarga sig'adimi: eng avval qo'shilgan faol xodimlar ishlaydi,
- * tarif chegarasidan ortiqlari (masalan, Premium tugab Bepulga o'tganda) kira olmaydi.
- */
-export async function staffSeatOk(company: { _id: unknown; plan?: string; subscriptionUntil?: Date | null; role?: string }, staff: { createdAt?: Date }): Promise<boolean> {
-  const limit = PLANS[effectivePlan(company)].staff;
-  if (limit === null) return true;
-  if (limit === 0) return false;
-  const before = await Staff.countDocuments({ company: company._id, blocked: { $ne: true }, createdAt: { $lt: staff.createdAt ?? new Date() } });
-  return before < limit;
-}
-
 /** Profil yoki obuna o'zgarganda keshdagi eski ma'lumotni o'chirish. */
 export function forgetSessionUser(userId: string): void {
   for (const key of sessionCache.keys()) if (key.startsWith(`${userId}:`)) sessionCache.delete(key);
@@ -136,7 +110,6 @@ function toSessionUser(user: { _id: unknown; role: Role; name: string; phone: st
     plan: effectivePlan(user),
     planTrial: Boolean(user.planTrial) && effectivePlan(user) !== "free",
     logo: user.logo ?? "",
-    staff: null,
   };
 }
 
@@ -144,11 +117,11 @@ function toSessionUser(user: { _id: unknown; role: Role; name: string; phone: st
  * Yangi sessiya. remember — hisob shu brauzerdagi "saqlangan hisoblar" ro'yxatiga qo'shiladi
  * (hisoblar orasida parolsiz almashish uchun). Demo (sinov) hisoblari saqlanmaydi.
  */
-export async function startSession(user: { id: string; role: Role; authVersion: number; staff?: { id: string; role: StaffRole } }, { remember = true } = {}): Promise<string> {
-  const token = await signToken({ sub: user.id, role: user.role, v: user.authVersion, ...(user.staff ? { st: user.staff.id, sr: user.staff.role } : {}) });
+export async function startSession(user: { id: string; role: Role; authVersion: number }, { remember = true } = {}): Promise<string> {
+  const token = await signToken({ sub: user.id, role: user.role, v: user.authVersion });
   const jar = await cookies();
   if (remember) {
-    const key = accountKey({ sub: user.id, st: user.staff?.id });
+    const key = accountKey({ sub: user.id });
     const saved = await readAccounts();
     // Shu brauzerda oldin kirilgan hisob (ro'yxat paydo bo'lishidan oldingi sessiya ham) yo'qolmasin.
     const prevToken = jar.get(SESSION_COOKIE)?.value;
@@ -178,7 +151,7 @@ function cookieOptions(maxAge: number) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Saqlangan hisoblar — bir brauzerda bir nechta hisob (do'kon, kompaniya, xodim) */
+/* Saqlangan hisoblar — bir brauzerda bir nechta hisob (do'kon, kompaniya) */
 /* ------------------------------------------------------------------ */
 
 const ACCOUNTS_COOKIE = "sv_accounts";
@@ -188,9 +161,9 @@ type SavedAccount = { key: string; token: string };
 /** Tokenlar ajratgichi: cookie qiymatida ruxsat etilgan va JWT ichida uchramaydigan belgi. */
 const SEP = "|";
 
-/** Hisob kaliti: egasi — hisob id'si; xodim — hisob va xodim id'si (bir kompaniyaning egasi va xodimi alohida). */
-function accountKey(p: { sub: string; st?: string }): string {
-  return p.st ? `${p.sub}.${p.st}` : p.sub;
+/** Hisob kaliti — hisob id'si. */
+function accountKey(p: { sub: string }): string {
+  return p.sub;
 }
 
 async function readAccounts(): Promise<SavedAccount[]> {
@@ -210,7 +183,7 @@ function writeAccounts(jar: Awaited<ReturnType<typeof cookies>>, list: SavedAcco
   else jar.set(ACCOUNTS_COOKIE, list.slice(0, MAX_ACCOUNTS).map((a) => a.token).join(SEP), cookieOptions(SESSION_TTL_SECONDS));
 }
 
-export type AccountView = { key: string; current: boolean; name: string; role: Role; isAdmin: boolean; logo: string; staff: SessionUser["staff"] };
+export type AccountView = { key: string; current: boolean; name: string; role: Role; isAdmin: boolean; logo: string };
 
 /**
  * Shu brauzerdagi saqlangan hisoblar (joriysi birinchi). Bloklangan, nofaol yoki paroli o'zgargan hisoblar
@@ -227,7 +200,7 @@ export async function listAccounts({ clean = false } = {}): Promise<AccountView[
     if (user) valid.push({ ...a, user });
   }
   if (clean && valid.length !== saved.length) writeAccounts(jar, valid);
-  const views = valid.map(({ key, user }) => ({ key, current: key === currentKey, name: user.name, role: user.role, isAdmin: user.isAdmin, logo: user.logo, staff: user.staff }));
+  const views = valid.map(({ key, user }) => ({ key, current: key === currentKey, name: user.name, role: user.role, isAdmin: user.isAdmin, logo: user.logo }));
   return [...views.filter((v) => v.current), ...views.filter((v) => !v.current)];
 }
 
@@ -271,7 +244,7 @@ export async function restoreAdminSession(): Promise<boolean> {
   const token = jar.get(ADMIN_RETURN_COOKIE)?.value;
   jar.delete(ADMIN_RETURN_COOKIE);
   const payload = await verifyToken(token);
-  if (!token || !payload || payload.st) return false;
+  if (!token || !payload) return false;
   await connectDb();
   const user = await User.findById(payload.sub, { phone: 1, blocked: 1, authVersion: 1, demo: 1 }).lean();
   if (!user || user.blocked || user.demo || user.authVersion !== payload.v || !adminPhones().has(user.phone)) return false;

@@ -6,9 +6,9 @@ const future = (days: number) => new Date(Date.now() + days * DAY);
 
 describe("tariflar", () => {
   it("narx va chegaralar kelishilgandek", () => {
-    expect(PLANS.free).toMatchObject({ price: 0, products: 10, staff: 0 });
-    expect(PLANS.standard).toMatchObject({ price: 99_000, products: 100, staff: 2 });
-    expect(PLANS.premium).toMatchObject({ price: 249_000, products: null, staff: null });
+    expect(PLANS.free).toMatchObject({ price: 0, products: 10 });
+    expect(PLANS.standard).toMatchObject({ price: 99_000, products: 100 });
+    expect(PLANS.premium).toMatchObject({ price: 249_000, products: null });
   });
 
   it("imkoniyatlar: Standart — analitika va Telegram; Premium — hammasi", () => {

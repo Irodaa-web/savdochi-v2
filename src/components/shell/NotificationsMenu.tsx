@@ -3,9 +3,10 @@
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fmt, formatDateTime } from "@/i18n/format";
+import { formatDateTime } from "@/i18n/format";
 import { useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import { notificationText } from "@/lib/notificationText";
 import type { NotificationView } from "@/server/notify";
 import { CountBadge } from "./AppHeader";
 import { headerIconClass as iconClass } from "./styles";
@@ -28,12 +29,6 @@ export function NotificationsMenu({ count, onChange }: { count: number; onChange
     onChange();
   }
 
-  const texts = t.notifications.types as Record<string, string>;
-  const statusText = (p: Record<string, string | number>) => {
-    const s = String(p.status ?? "");
-    const plan = String(p.plan ?? "");
-    return { ...p, status: (t.orderStatus as Record<string, string>)[s] ?? (t.paymentStatus as Record<string, string>)[s] ?? s, plan: (t.plans.names as Record<string, string>)[plan] ?? plan };
-  };
 
   return (
     <div ref={ref} className="relative">
@@ -60,7 +55,7 @@ export function NotificationsMenu({ count, onChange }: { count: number; onChange
               {items.map((n) => (
                 <li key={n.id}>
                   <Link href={n.link || "#"} onClick={() => setOpen(false)} className={`flex flex-col gap-0.5 border-b border-line/70 px-4 py-3 transition-colors last:border-0 hover:bg-accent-soft/60 ${n.read ? "" : "bg-accent-soft/50"}`}>
-                    <span className="text-[14px]">{fmt(texts[n.type] ?? n.type, statusText(n.params))}</span>
+                    <span className="text-[14px]">{notificationText(t, n.type, n.params)}</span>
                     <span className="text-[12px] text-muted">{formatDateTime(n.createdAt, locale)}</span>
                   </Link>
                 </li>

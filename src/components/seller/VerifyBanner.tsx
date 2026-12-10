@@ -41,7 +41,7 @@ export async function VerifyBanner({ user, t, profileLink = true }: { user: Sess
       <div className="min-w-0 text-[13px] leading-relaxed">
         <p className="text-[14px] font-semibold">{state.title}</p>
         <p className="text-muted">{state.text}</p>
-        {state.cta && profileLink && !user.staff && (
+        {state.cta && profileLink && (
           <Link href="/profile" className="mt-1 inline-block font-semibold text-accent hover:underline">
             {state.cta}
           </Link>

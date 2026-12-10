@@ -14,7 +14,8 @@ export type Period = (typeof PERIODS)[number];
 export const periodOf = (raw: string | undefined): Period => (PERIODS as readonly number[]).includes(Number(raw)) ? (Number(raw) as Period) : 30;
 
 export type Totals = { orders: number; value: number; paid: number; buyers: number; cancelled: number; discount: number };
-export type TrendPoint = { day: string; value: number; orders: number };
+/** paid — shu kun/oy buyurtmalarining to'langan qismi (qolgani — qarz). */
+export type TrendPoint = { day: string; value: number; orders: number; paid: number };
 export type Share = { id: string; name: string; value: number; orders: number };
 
 export type SellerAnalytics = {
@@ -37,7 +38,7 @@ export type SellerAnalytics = {
  * Davr chegaralari (Toshkent vaqti): kunlik davrlarda — to'liq kalendar kunlar, 365 da — joriy oy
  * va oldingi 11 oy (1-sanadan). Oldingi davr — xuddi shuncha uzunlikdagi undan oldingi oraliq.
  */
-function rangeFor(period: Period): { since: Date; prevSince: Date } {
+export function rangeFor(period: Period): { since: Date; prevSince: Date } {
   if (period !== 365) {
     const since = periodStart(Date.now(), period);
     return { since, prevSince: new Date(since.getTime() - period * 86_400_000) };
@@ -77,9 +78,16 @@ async function totalsFor(side: "seller" | "buyer", id: Types.ObjectId, since: Da
 /** Savdo dinamikasi: kunlar (≤ 90) yoki oylar (365). */
 async function trendFor(match: Record<string, unknown>, since: Date, period: Period): Promise<TrendPoint[]> {
   const monthly = period === 365;
-  const rows = await Order.aggregate<{ _id: string; value: number; orders: number }>([
+  const rows = await Order.aggregate<{ _id: string; value: number; orders: number; paid: number }>([
     { $match: match },
-    { $group: { _id: { $dateToString: { format: monthly ? "%Y-%m" : "%Y-%m-%d", date: "$createdAt", timezone: TIME_ZONE } }, value: { $sum: "$total" }, orders: { $sum: 1 } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: monthly ? "%Y-%m" : "%Y-%m-%d", date: "$createdAt", timezone: TIME_ZONE } },
+        value: { $sum: "$total" },
+        orders: { $sum: 1 },
+        paid: { $sum: { $min: ["$paidAmount", "$total"] } },
+      },
+    },
   ]);
   if (!monthly) return fillDays(since, period, rows);
   // 12 oy: joriy oy va undan oldingi 11 tasi (Toshkent vaqti).
@@ -88,7 +96,7 @@ async function trendFor(match: Record<string, unknown>, since: Date, period: Per
   return Array.from({ length: 12 }, (_, i) => {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i, 1));
     const key = d.toISOString().slice(0, 7);
-    return { day: key, value: by.get(key)?.value ?? 0, orders: by.get(key)?.orders ?? 0 };
+    return { day: key, value: by.get(key)?.value ?? 0, orders: by.get(key)?.orders ?? 0, paid: by.get(key)?.paid ?? 0 };
   });
 }
 

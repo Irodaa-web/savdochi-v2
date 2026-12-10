@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import type { SessionUser } from "@/lib/auth/session";
 import { adminTabs, mobileTabs } from "@/lib/navigation";
-import { staffPageAllowed } from "@/lib/staff";
 import { useShell } from "./Shell";
 import { useBadges } from "./useBadges";
 
@@ -22,11 +21,10 @@ export function MobileTabs({ user }: { user: SessionUser }) {
   const pathname = usePathname();
   const [badges] = useBadges();
   const { drawer, setDrawer } = useShell();
-  // Xodimga faqat roliga ochiq bo'limlar.
-  // Administrator: boshqaruv bo'limlari; qolganlar — rol (xodim bo'lsa — uning huquqi) bo'yicha.
+  // Administrator: boshqaruv bo'limlari; qolganlar — rol bo'yicha.
   const tabs = user.isAdmin
     ? adminTabs.map((tab) => ({ href: tab.href, Icon: tab.Icon, text: tab.label(t) }))
-    : mobileTabs[user.role].filter((tab) => !user.staff || staffPageAllowed(user.staff.role, tab.href)).map((tab) => ({ href: tab.href, Icon: tab.Icon, text: t.nav[tab.label] }));
+    : mobileTabs[user.role].map((tab) => ({ href: tab.href, Icon: tab.Icon, text: t.nav[tab.label] }));
   const count: Record<string, number> = { "/cart": badges.cart, "/chat": badges.chats, "/orders": badges.orders, "/admin/tickets": badges.tickets, "/admin/billing": badges.planRequests };
 
   return (

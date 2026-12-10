@@ -8,6 +8,7 @@ import type { NotificationType } from "@/models/Notification";
 import { User } from "@/models/User";
 import { normalizePhone } from "@/lib/phone";
 import { hit } from "@/lib/rateLimit";
+import { notificationText } from "@/lib/notificationText";
 import { storeOneTimeCode } from "./sms";
 import { attachVerificationChat, confirmVerificationContact } from "./phoneVerify";
 import { effectivePlan, planHas } from "@/lib/plans";
@@ -242,15 +243,10 @@ export async function handleUpdate(update: Update): Promise<void> {
 }
 
 /** Hisob haqidagi xizmat xabarlari — tarifdan qat'i nazar Telegram va telefonga (push) boradi. */
-export const SERVICE_TYPES = new Set<NotificationType>(["planChanged", "planGift", "verified", "verificationRejected", "ticketReply", "inactivityWarning", "inactivityFinal", "productHidden", "productRestored"]);
+export const SERVICE_TYPES = new Set<NotificationType>(["planChanged", "planGift", "verified", "verificationRejected", "ticketReply", "inactivityWarning", "inactivityFinal", "productHidden", "productRestored", "profileIncomplete"]);
 
-/** Bildirishnoma matni foydalanuvchi tilida (holat va tarif kodlari so'z bilan). Telegram va push uchun. */
-export function notificationText(t: ReturnType<typeof getDictionary>, type: NotificationType, params: Record<string, string | number>): string {
-  const s = String(params.status ?? "");
-  const plan = String(params.plan ?? "");
-  const values = { ...params, status: (t.orderStatus as Record<string, string>)[s] ?? (t.paymentStatus as Record<string, string>)[s] ?? s, plan: (t.plans.names as Record<string, string>)[plan] ?? plan };
-  return fmt((t.notifications.types as Record<string, string>)[type] ?? type, values);
-}
+/** Bildirishnoma matni (saytdagi menyu bilan bir xil) — Telegram va push uchun. */
+export { notificationText } from "@/lib/notificationText";
 
 /** Bildirishnomani Telegram'ga ham yuboradi (foydalanuvchi ulagan bo'lsa). */
 export async function notifyTelegram(userId: unknown, type: NotificationType, params: Record<string, string | number>, link: string): Promise<void> {

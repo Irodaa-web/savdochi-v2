@@ -12,7 +12,6 @@ import { Order } from "@/models/Order";
 import { PlanOrder } from "@/models/PlanOrder";
 import { Partnership } from "@/models/Partnership";
 import { Product } from "@/models/Product";
-import { Staff } from "@/models/Staff";
 import { Ticket } from "@/models/Ticket";
 import { User, type Verification } from "@/models/User";
 import { audit, notify } from "./notify";
@@ -216,10 +215,9 @@ export type AdminUserDetail = AdminUserRow & {
   phoneVerified: boolean;
   telegram: boolean;
   profile: { address: string; about: string; inn: string; bankName: string; bankAccount: string; mfo: string };
-  stats: { orders: number; value: number; products: number; partners: number; staff: number; openTickets: number };
+  stats: { orders: number; value: number; products: number; partners: number; openTickets: number };
   orders: { id: string; number: number; party: string; total: number; status: OrderStatus; createdAt: string }[];
   products: { id: string; name: string; price: number; stock: number; active: boolean }[];
-  staff: { name: string; phone: string; role: string; blocked: boolean }[];
 };
 
 export async function getUserDetail(id: string): Promise<AdminUserDetail | null> {
@@ -229,13 +227,12 @@ export async function getUserDetail(id: string): Promise<AdminUserDetail | null>
   if (!u) return null;
   const oid = new Types.ObjectId(id);
   const side = u.role === "seller" ? "seller" : "buyer";
-  const [[totals], orders, products, productCount, partners, staff, openTickets] = await Promise.all([
+  const [[totals], orders, products, productCount, partners, openTickets] = await Promise.all([
     Order.aggregate<{ n: number; value: number }>([{ $match: { [side]: oid, status: { $ne: "cancelled" } } }, { $group: { _id: null, n: { $sum: 1 }, value: { $sum: "$total" } } }]),
     Order.find({ [side]: oid }, { number: 1, buyer: 1, seller: 1, total: 1, status: 1, createdAt: 1 }).sort({ createdAt: -1 }).limit(10).lean(),
     u.role === "seller" ? Product.find({ seller: oid }, { name: 1, price: 1, stock: 1, active: 1 }).sort({ active: -1, updatedAt: -1 }).limit(12).lean() : Promise.resolve([]),
     u.role === "seller" ? Product.countDocuments({ seller: oid, active: true }) : Promise.resolve(0),
     Partnership.countDocuments({ [side]: oid, status: "active" }),
-    u.role === "seller" ? Staff.find({ company: oid }, { name: 1, phone: 1, role: 1, blocked: 1 }).lean() : Promise.resolve([]),
     Ticket.countDocuments({ user: oid, status: { $ne: "resolved" } }),
   ]);
   const parties = await User.find({ _id: { $in: orders.map((o) => (side === "seller" ? o.buyer : o.seller)) } }, { name: 1 }).lean();
@@ -263,10 +260,9 @@ export async function getUserDetail(id: string): Promise<AdminUserDetail | null>
     createdAt: u.createdAt.toISOString(),
     telegram: Boolean(u.telegram?.chatId),
     profile: { address: p.address ?? "", about: p.about ?? "", inn: p.inn ?? "", bankName: p.bankName ?? "", bankAccount: p.bankAccount ?? "", mfo: p.mfo ?? "" },
-    stats: { orders: totals?.n ?? 0, value: totals?.value ?? 0, products: productCount, partners, staff: staff.length, openTickets },
+    stats: { orders: totals?.n ?? 0, value: totals?.value ?? 0, products: productCount, partners, openTickets },
     orders: orders.map((o) => ({ id: String(o._id), number: o.number, party: partyName.get(String(side === "seller" ? o.buyer : o.seller)) ?? "—", total: o.total, status: o.status, createdAt: o.createdAt.toISOString() })),
     products: products.map((x) => ({ id: String(x._id), name: x.name, price: x.price, stock: x.stock, active: x.active })),
-    staff: staff.map((s) => ({ name: s.name, phone: s.phone, role: s.role, blocked: s.blocked })),
   };
 }
 
@@ -435,7 +431,7 @@ export async function listOrdersAdmin(opts: { q?: string; status?: OrderStatus; 
 export type AuditView = { id: string; actor: string; action: string; target: string; targetName: string | null; details: Record<string, unknown>; ip: string; createdAt: string };
 
 /** Turkumlar: jurnal filtri uchun (amal nomining boshlanishi bo'yicha). */
-export const AUDIT_KINDS = ["admin", "auth", "staff", "inactivity", "pay"] as const;
+export const AUDIT_KINDS = ["admin", "auth", "inactivity", "pay"] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 export async function listAudit(opts: { kind?: AuditKind; page?: number } = {}): Promise<{ items: AuditView[]; pages: number; page: number }> {
@@ -452,12 +448,8 @@ export async function listAudit(opts: { kind?: AuditKind; page?: number } = {}):
     if (m) userIds.add(m[1]!);
     else if (/^[a-f0-9]{24}$/.test(d.target ?? "")) userIds.add(d.target);
   }
-  const staffIds = docs.map((d) => /^staff:([a-f0-9]{24})$/.exec(d.target ?? "")?.[1]).filter((x): x is string => Boolean(x));
-  const [users, staff] = await Promise.all([
-    User.find({ _id: { $in: [...userIds] } }, { name: 1 }).lean(),
-    Staff.find({ _id: { $in: staffIds } }, { name: 1 }).lean(),
-  ]);
-  const names = new Map([...users, ...staff].map((u) => [String(u._id), u.name]));
+  const users = await User.find({ _id: { $in: [...userIds] } }, { name: 1 }).lean();
+  const names = new Map(users.map((u) => [String(u._id), u.name]));
   return {
     page,
     pages: Math.max(1, Math.ceil(total / PER)),

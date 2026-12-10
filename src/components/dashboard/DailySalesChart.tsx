@@ -20,8 +20,11 @@ const MIN_SLOT_PX = 5;
  * Savdo diagrammasi. Ustun ustiga olib borilsa, teginilsa yoki klaviatura bilan
  * (← → Home End) tanlansa — summa, sana va buyurtmalar soni chiqadi. Pastda jadval ko'rinishi bor.
  */
-/** title / avgTemplate — boshqa sahifada (masalan, oylik analitika) sarlavha va "o'rtacha" matnini almashtirish uchun. */
-export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]; title?: string; avgTemplate?: string }) {
+/**
+ * title / avgTemplate — boshqa sahifada (masalan, oylik analitika) sarlavha va "o'rtacha" matnini almashtirish uchun.
+ * split — ustun ikki qismli: pastda to'langan qism, ustida to'lanmagan (qarz); balandligi — butun savdo.
+ */
+export function DailySalesChart({ days, title, avgTemplate, split = false }: { days: ChartDay[]; title?: string; avgTemplate?: string; split?: boolean }) {
   const { t, locale } = useI18n();
   const d = t.dashboard;
   const titleId = useId();
@@ -68,7 +71,11 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
   const peak = peakIndex(values);
   const sum = (v: number) => `${formatAmount(v)} ${t.common.sum}`;
   const ordersText = (k: number) => fmt(d.chartOrders, { n: k });
-  const describe = (i: number) => `${series[i]!.full}: ${sum(series[i]!.value)}, ${ordersText(series[i]!.orders)}`;
+  const paidOf = (x: ChartDay) => Math.min(x.value, x.paid ?? 0);
+  const describe = (i: number) =>
+    split
+      ? `${series[i]!.full}: ${sum(series[i]!.value)}, ${d.chartPaid} ${sum(paidOf(series[i]!))}, ${d.chartDebt} ${sum(series[i]!.value - paidOf(series[i]!))}, ${ordersText(series[i]!.orders)}`
+      : `${series[i]!.full}: ${sum(series[i]!.value)}, ${ordersText(series[i]!.orders)}`;
   const pct = (v: number) => (v / top) * 100;
   const center = (i: number) => ((i + 0.5) / n) * 100;
   /** Ko'p ustunli davrda chetdagi yorliq kartadan chiqmasligi uchun chetga tekislanadi. */
@@ -98,7 +105,8 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
   if (active !== null && a) {
     // Maslahat ustun uchi balandligida turadi, lekin maydondan chiqmaydi.
     const barTop = PLOT_H * (1 - pct(a.value) / 100);
-    const tipTop = Math.min(Math.max(barTop - TIP_H / 2, 0), PLOT_H - TIP_H);
+    const tipH = split ? TIP_H + 38 : TIP_H;
+    const tipTop = Math.min(Math.max(barTop - tipH / 2, 0), PLOT_H - tipH);
     // Ustun chap yarmida bo'lsa — maslahat o'ngida, aks holda chapida: ustunni hech qachon yopmaydi.
     tip = center(active) < 55 ? { top: tipTop, left: `calc(${center(active)}% + 18px)` } : { top: tipTop, right: `calc(${100 - center(active)}% + 18px)` };
   }
@@ -111,6 +119,18 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
         </h3>
         <p className="text-[13px] text-muted">{fmt(avgTemplate ?? d.chartAvg, { sum: sum(total / days.length) })}</p>
       </div>
+      {split && (
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted" aria-label={d.chartLegend}>
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm bg-chart" aria-hidden />
+            {d.chartPaid}
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm bg-chart-2" aria-hidden />
+            {d.chartDebt}
+          </li>
+        </ul>
+      )}
 
       <div className="mt-7 flex">
         {/* Y o'qi: toza qiymatlar, bitta uslubda (0 / 0,5 mln / 1 mln). */}
@@ -160,7 +180,7 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
           <div aria-hidden className="absolute inset-0 flex items-end overflow-hidden">
             {series.map((x, i) => (
               <div key={`${weekly ? "w" : "d"}${x.day}`} className="flex h-full min-w-0 flex-1 items-end justify-center">
-                {x.value > 0 && (
+                {x.value > 0 && !split && (
                   <div
                     className={clsx(
                       "w-[min(24px,calc(100%_-_2px))] origin-bottom rounded-t-[4px] bg-chart transition-opacity duration-150 motion-safe:animate-[bar-rise_0.6s_cubic-bezier(0.2,0.8,0.2,1)_backwards]",
@@ -168,6 +188,19 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
                     )}
                     style={{ height: `max(3px, ${pct(x.value)}%)`, animationDelay: `${Math.round((i / n) * 320)}ms` }}
                   />
+                )}
+                {x.value > 0 && split && (
+                  // Ikki qism: ustida qarz (to'q sariq), pastda to'langan (ko'k), orasida 2px oraliq.
+                  <div
+                    className={clsx(
+                      "flex w-[min(24px,calc(100%_-_2px))] origin-bottom flex-col gap-[2px] transition-opacity duration-150 motion-safe:animate-[bar-rise_0.6s_cubic-bezier(0.2,0.8,0.2,1)_backwards]",
+                      active !== null && active !== i && "opacity-35",
+                    )}
+                    style={{ height: `max(3px, ${pct(x.value)}%)`, animationDelay: `${Math.round((i / n) * 320)}ms` }}
+                  >
+                    {x.value - paidOf(x) > 0 && <div className="min-h-[2px] rounded-t-[4px] bg-chart-2" style={{ flexGrow: x.value - paidOf(x), flexBasis: 0 }} />}
+                    {paidOf(x) > 0 && <div className={clsx("min-h-[2px] bg-chart", x.value - paidOf(x) > 0 ? "" : "rounded-t-[4px]")} style={{ flexGrow: paidOf(x), flexBasis: 0 }} />}
+                  </div>
                 )}
               </div>
             ))}
@@ -185,6 +218,18 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
               <div className="text-[15px] leading-tight font-bold tabular-nums">
                 {formatAmount(a.value)} <span className="text-[12px] font-semibold text-muted">{t.common.sum}</span>
               </div>
+              {split && (
+                <div className="mt-1 flex flex-col gap-0.5 text-[12px] leading-snug">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2 rounded-sm bg-chart" aria-hidden />
+                    {d.chartPaid}: <b className="tabular-nums">{formatAmount(paidOf(a))}</b>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2 rounded-sm bg-chart-2" aria-hidden />
+                    {d.chartDebt}: <b className="tabular-nums">{formatAmount(a.value - paidOf(a))}</b>
+                  </span>
+                </div>
+              )}
               <div className="mt-1 text-[12px] leading-snug text-muted">{a.full}</div>
               <div className="text-[12px] leading-snug text-muted">{ordersText(a.orders)}</div>
             </div>
@@ -212,6 +257,8 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
                 <th className="px-3 py-2 text-right">
                   {d.value}, {t.common.sum}
                 </th>
+                {split && <th className="px-3 py-2 text-right">{d.chartPaid}</th>}
+                {split && <th className="px-3 py-2 text-right">{d.chartDebt}</th>}
               </tr>
             </thead>
             <tbody>
@@ -223,6 +270,8 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
                     <td className="px-3 py-2">{x.full}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{x.orders}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatAmount(x.value)}</td>
+                    {split && <td className="px-3 py-2 text-right tabular-nums">{formatAmount(paidOf(x))}</td>}
+                    {split && <td className="px-3 py-2 text-right tabular-nums">{formatAmount(x.value - paidOf(x))}</td>}
                   </tr>
                 ))}
             </tbody>
@@ -231,6 +280,8 @@ export function DailySalesChart({ days, title, avgTemplate }: { days: ChartDay[]
                 <td className="px-3 py-2">{d.chartTotal}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{totalOrders}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatAmount(total)}</td>
+                {split && <td className="px-3 py-2 text-right tabular-nums">{formatAmount(days.reduce((s2, x) => s2 + paidOf(x), 0))}</td>}
+                {split && <td className="px-3 py-2 text-right tabular-nums">{formatAmount(total - days.reduce((s2, x) => s2 + paidOf(x), 0))}</td>}
               </tr>
             </tfoot>
           </table>

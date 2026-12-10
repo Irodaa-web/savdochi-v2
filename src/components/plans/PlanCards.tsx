@@ -42,7 +42,6 @@ export function PlanCards({ t, current, footer }: { t: Dictionary; current?: Pla
             </p>
             <ul className="flex flex-1 flex-col gap-2 text-[14px]">
               <Line ok>{spec.products === null ? p.productsUnlimited : fmt(p.products, { n: spec.products })}</Line>
-              <Line ok={spec.staff !== 0}>{spec.staff === null ? p.staffUnlimited : spec.staff === 0 ? p.staffNone : fmt(p.staff, { n: spec.staff })}</Line>
               <Line ok>{p.base}</Line>
               {PLAN_FEATURES.map((f) => (
                 <Line key={f} ok={planHas(code, f)}>

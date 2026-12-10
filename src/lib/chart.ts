@@ -72,17 +72,18 @@ export function periodStart(now: number, days: number): Date {
 }
 
 /** Davrdagi har bir kun (savdo bo'lmagan kunlar — 0). `rows._id` — Toshkent sanasi (YYYY-MM-DD). */
-export function fillDays(since: Date, days: number, rows: { _id: string; value: number; orders: number }[]): { day: string; value: number; orders: number }[] {
+export function fillDays(since: Date, days: number, rows: { _id: string; value: number; orders: number; paid?: number }[]): { day: string; value: number; orders: number; paid: number }[] {
   const by = new Map(rows.map((r) => [r._id, r]));
   return Array.from({ length: days }, (_, i) => {
     // since — Toshkent yarim tuni; +5 soat → o'sha sananing UTC yarim tuni.
     const day = new Date(since.getTime() + i * DAY_MS + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
     const row = by.get(day);
-    return { day, value: row?.value ?? 0, orders: row?.orders ?? 0 };
+    return { day, value: row?.value ?? 0, orders: row?.orders ?? 0, paid: row?.paid ?? 0 };
   });
 }
 
-export type LabeledDay = { day: string; value: number; orders: number; label: string; full: string };
+/** paid — savdoning to'langan qismi (diagrammada ikki qismli ustun uchun; berilmasa — oddiy ustun). */
+export type LabeledDay = { day: string; value: number; orders: number; paid?: number; label: string; full: string };
 
 /**
  * Kunlarni haftalarga jamlash (tor ekranda 90 kun: ustunlar 1–2 px bo'lib qolmasligi uchun).
@@ -99,6 +100,7 @@ export function toWeeks(days: LabeledDay[]): LabeledDay[] {
       day: first.day,
       value: chunk.reduce((s, x) => s + x.value, 0),
       orders: chunk.reduce((s, x) => s + x.orders, 0),
+      paid: chunk.reduce((s, x) => s + (x.paid ?? 0), 0),
       label: last.label,
       full: chunk.length === 1 ? last.label : `${first.label} – ${last.label}`,
     });

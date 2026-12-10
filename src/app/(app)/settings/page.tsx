@@ -19,8 +19,9 @@ export const metadata = { title: "Sozlamalar" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  // Hisob rasmi va banner (xodimlar o'zgartirmaydi).
-  const brand = user.staff ? null : (await connectDb(), await User.findById(user.id, { logo: 1, banner: 1 }).lean());
+  // Hisob rasmi va banner.
+  await connectDb();
+  const brand = await User.findById(user.id, { logo: 1, banner: 1 }).lean();
   const t = getDictionary(await getLocale());
   const telegram = await telegramStatus(user.id);
   return (
@@ -28,7 +29,7 @@ export default async function SettingsPage() {
       <PageTitle>{t.header.settings}</PageTitle>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
-          {!user.staff && <BrandForm initial={{ logo: brand?.logo ?? "", banner: brand?.banner ?? "" }} name={user.name} company={user.role === "seller"} />}
+          <BrandForm initial={{ logo: brand?.logo ?? "", banner: brand?.banner ?? "" }} name={user.name} company={user.role === "seller"} />
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-semibold">{t.header.language}</span>
             <LanguageSwitch />
@@ -37,12 +38,10 @@ export default async function SettingsPage() {
             <span className="font-semibold">{t.settings.theme}</span>
             <ThemeToggle className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-line text-muted transition-colors hover:border-accent/40 hover:text-accent" />
           </Card>
-          {!user.staff && (
-            <Card>
-              <DeviceCard />
-            </Card>
-          )}
-          {telegram.enabled && !user.staff && (
+          <Card>
+            <DeviceCard />
+          </Card>
+          {telegram.enabled && (
             <Card>
               <TelegramCard linked={telegram.linked} />
             </Card>
@@ -56,10 +55,8 @@ export default async function SettingsPage() {
         <aside className="flex flex-col gap-4">
           <SideCard Icon={UserRound} title={t.settings.accountTitle}>
             <div>
-              <p className="font-semibold">{user.staff ? user.staff.name : user.name}</p>
-              <p className="text-[13px] text-muted">
-                {user.staff ? `${t.staff.roles[user.staff.role]} · ${user.name}` : `${t.roles[user.role]} · ${formatPhone(user.phone)} · ${t.regions[user.region]}`}
-              </p>
+              <p className="font-semibold">{user.name}</p>
+              <p className="text-[13px] text-muted">{`${t.roles[user.role]} · ${formatPhone(user.phone)} · ${t.regions[user.region]}`}</p>
             </div>
             <LogoutButton />
           </SideCard>

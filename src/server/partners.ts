@@ -28,6 +28,8 @@ export type PartnerView = {
 };
 
 type Side = { me: "buyer" | "seller"; other: "buyer" | "seller" };
+/** Bildirishnoma havolasi: kompaniya — Analitikadagi do'kon paneli, do'kon — Hamkorlar sahifasi. */
+const partnerLink = (recipient: "buyer" | "seller", fromId: string) => (recipient === "seller" ? `/analytics?shop=${fromId}` : "/partners");
 const sideOf = (user: SessionUser): Side => (user.role === "seller" ? { me: "seller", other: "buyer" } : { me: "buyer", other: "seller" });
 
 export async function listPartners(user: SessionUser): Promise<PartnerView[]> {
@@ -90,7 +92,7 @@ export async function requestPartnership(user: SessionUser, otherId: string): Pr
     // Ikkinchi tomon ham so'rov yuborgan bo'lsa — darhol faollashadi.
     existing.status = "active";
     await existing.save();
-    await notify(otherId, "partnerAccepted", { name: user.name }, "/partners");
+    await notify(otherId, "partnerAccepted", { name: user.name }, partnerLink(other, user.id));
     return "active";
   }
   if (existing) {
@@ -100,7 +102,7 @@ export async function requestPartnership(user: SessionUser, otherId: string): Pr
   } else {
     await Partnership.create({ ...key, requestedBy: me });
   }
-  await notify(otherId, "partnerRequest", { name: user.name }, "/partners");
+  await notify(otherId, "partnerRequest", { name: user.name }, partnerLink(other, user.id));
   return "pending";
 }
 
@@ -119,7 +121,7 @@ export async function updatePartnership(
     if (doc.status !== "pending" || doc.requestedBy === me) throw new AppError("INVALID_STATE");
     doc.status = input.action === "accept" ? "active" : "rejected";
     await doc.save();
-    await notify(doc[other], input.action === "accept" ? "partnerAccepted" : "partnerRejected", { name: user.name }, "/partners");
+    await notify(doc[other], input.action === "accept" ? "partnerAccepted" : "partnerRejected", { name: user.name }, partnerLink(other, user.id));
     return;
   }
   // Chegirma va shartlarni kompaniya belgilaydi; qoldiqni ko'rsatishni do'kon hal qiladi.

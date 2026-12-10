@@ -72,26 +72,27 @@ describe("hisobot davri — to'liq kalendar kunlar (Toshkent)", () => {
   it("har bir kun bitta ustun: 7 kun — 7 ta, savdosiz kun — 0", () => {
     const since = periodStart(Date.parse("2026-11-18T03:00:00Z"), 7);
     const filled = fillDays(since, 7, [
-      { _id: "2026-11-18", value: 500, orders: 2 },
+      { _id: "2026-11-18", value: 500, orders: 2, paid: 300 },
       { _id: "2026-11-12", value: 100, orders: 1 },
     ]);
     expect(filled.map((x) => x.day)).toEqual(["2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18"]);
-    expect(filled[0]).toEqual({ day: "2026-11-12", value: 100, orders: 1 });
-    expect(filled[6]).toEqual({ day: "2026-11-18", value: 500, orders: 2 });
-    expect(filled[3]).toEqual({ day: "2026-11-15", value: 0, orders: 0 });
+    expect(filled[0]).toEqual({ day: "2026-11-12", value: 100, orders: 1, paid: 0 });
+    expect(filled[6]).toEqual({ day: "2026-11-18", value: 500, orders: 2, paid: 300 });
+    expect(filled[3]).toEqual({ day: "2026-11-15", value: 0, orders: 0, paid: 0 });
     expect(fillDays(periodStart(Date.now(), 90), 90, [])).toHaveLength(90);
   });
 });
 
 describe("tor ekranda haftalarga jamlash", () => {
   it("bugundan orqaga 7 kunlik bo'laklar; yig'indilar saqlanadi", () => {
-    const days = Array.from({ length: 90 }, (_, i) => ({ day: `d${i}`, value: i + 1, orders: 1, label: `L${i}`, full: `F${i}` }));
+    const days = Array.from({ length: 90 }, (_, i) => ({ day: `d${i}`, value: i + 1, paid: i, orders: 1, label: `L${i}`, full: `F${i}` }));
     const weeks = toWeeks(days);
     expect(weeks).toHaveLength(13);
     expect(weeks.at(-1)).toMatchObject({ day: "d83", label: "L89", full: "L83 – L89", orders: 7 });
     expect(weeks[0]).toMatchObject({ day: "d0", label: "L5", full: "L0 – L5", orders: 6 });
     expect(weeks.reduce((s, w) => s + w.value, 0)).toBe(days.reduce((s, x) => s + x.value, 0));
-    expect(toWeeks(days.slice(0, 1))).toEqual([{ day: "d0", value: 1, orders: 1, label: "L0", full: "L0" }]);
+    expect(weeks.reduce((s, w) => s + (w.paid ?? 0), 0)).toBe(days.reduce((s, x) => s + x.paid, 0));
+    expect(toWeeks(days.slice(0, 1))).toEqual([{ day: "d0", value: 1, paid: 0, orders: 1, label: "L0", full: "L0" }]);
   });
 });
 

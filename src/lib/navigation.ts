@@ -9,7 +9,6 @@ import {
   Cpu,
   Crown,
   CupSoda,
-  FileSpreadsheet,
   FlaskConical,
   Heart,
   Home,
@@ -19,7 +18,6 @@ import {
   ListChecks,
   MessageSquare,
   Package,
-  PackagePlus,
   ScrollText,
   Shapes,
   ShoppingCart,
@@ -48,40 +46,28 @@ export type SideGroup = { title: (t: Dictionary) => string; items: SideItem[] };
  * Sidebar: barcha bo'limlar guruhlarga ajratilgan — foydalanuvchi platformaning hamma imkoniyatini bir joyda ko'radi.
  */
 export const sidebarNav: Record<Role, SideGroup[]> = {
+  // Kompaniya: faqat asosiy bo'limlar, ichki ochiluvchi menyularsiz. Chat va sozlamalar — yuqori panelda,
+  // profil (hisoblar, chiqish) — yuqoridagi rasm orqali. Mijozlar statistikasi — Analitikada.
   seller: [
     {
       title: (t) => t.navMenu.groupMain,
       items: [
-        { href: "/dashboard", Icon: LayoutDashboard, label: (t) => t.nav.dashboard, children: [
-            { href: "/dashboard?days=7", Icon: ChartColumn, label: (t) => t.navMenu.days7 },
-            { href: "/dashboard?days=30", Icon: ChartColumn, label: (t) => t.navMenu.days30 },
-            { href: "/dashboard?days=90", Icon: ChartColumn, label: (t) => t.navMenu.days90 },
-          ],
-        },
+        { href: "/dashboard", Icon: LayoutDashboard, label: (t) => t.nav.dashboard },
         { href: "/analytics", Icon: ChartColumn, label: (t) => t.navMenu.analytics },
         { href: "/orders", Icon: ClipboardList, label: (t) => t.nav.orders, badge: "orders" }, // holat filtrlari buyurtmalar sahifasida
-        { href: "/products", Icon: Package, label: (t) => t.nav.products, children: [
-            { href: "/products", Icon: Package, label: (t) => t.navMenu.allProducts },
-            { href: "/products/new", Icon: PackagePlus, label: (t) => t.products.add },
-            { href: "/products/import", Icon: FileSpreadsheet, label: (t) => t.products.importButton },
-          ],
-        },
+        { href: "/products", Icon: Package, label: (t) => t.nav.products },
       ],
     },
     {
-      title: (t) => t.navMenu.groupClients,
+      title: (t) => t.navMenu.groupMoney,
       items: [
-        { href: "/partners", Icon: Users, label: (t) => t.nav.clients },
         { href: "/debts", Icon: Wallet, label: (t) => t.header.debts },
         { href: "/billing", Icon: Crown, label: (t) => t.plans.title },
       ],
     },
     {
       title: (t) => t.navMenu.groupMarket,
-      items: [
-        { href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog },
-        { href: "/chat", Icon: MessageSquare, label: (t) => t.nav.chat, badge: "chats" },
-      ],
+      items: [{ href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog }],
     },
   ],
   buyer: [

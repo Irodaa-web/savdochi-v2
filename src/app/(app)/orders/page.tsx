@@ -19,10 +19,8 @@ const FILTERS = ["all", "open", ...ORDER_STATUSES] as const;
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const user = await requireUser();
-  // Omborchi summalarni ko'rmaydi; Excel eksport — ega va menejer.
-  const showMoney = user.staff?.role !== "warehouse";
-  // Excel eksport: do'konga bepul; kompaniyaga — Premium tarifda (ega va menejer).
-  const canExport = (!user.staff || user.staff.role === "manager") && (user.role === "buyer" || planHas(user.plan, "excel"));
+  // Excel eksport: do'konga bepul; kompaniyaga — Premium tarifda.
+  const canExport = user.role === "buyer" || planHas(user.plan, "excel");
   const locale = await getLocale();
   const t = getDictionary(locale);
   const sp = await searchParams;
@@ -73,7 +71,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <Stat label={t.orders.statOpen} value={counts.open} tone={counts.open ? "accent" : undefined} />
         <Stat label={t.orders.statNew} value={counts.byStatus.new} />
         <Stat label={t.orders.statDelivered} value={counts.byStatus.delivered} tone={counts.byStatus.delivered ? "success" : undefined} />
-        {showMoney && <Stat label={t.orders.statUnpaid} value={formatAmount(counts.unpaid)} tone={counts.unpaid ? "danger" : undefined} />}
+        <Stat label={t.orders.statUnpaid} value={formatAmount(counts.unpaid)} tone={counts.unpaid ? "danger" : undefined} />
       </div>
       <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label={t.orders.filter}>
         {FILTERS.map((f) => (
@@ -113,11 +111,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <StatusPill status={o.status} t={t} />
                   <PaymentPill status={o.paymentStatus} t={t} />
                 </span>
-                {showMoney && (
-                  <span className="w-32 text-right font-bold tabular-nums">
+                <span className="w-32 text-right font-bold tabular-nums">
                     {formatAmount(o.total)} {t.common.sum}
                   </span>
-                )}
               </Link>
             </li>
           ))}

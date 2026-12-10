@@ -1,4 +1,5 @@
-import { BadgeCheck, Circle, CircleCheck, CreditCard, Gauge, ShieldAlert, Store } from "lucide-react";
+import { BadgeCheck, Circle, CircleCheck, CreditCard, Gauge, Megaphone, Percent, ShieldAlert, UsersRound } from "lucide-react";
+import { ProfileAccounts } from "@/components/shell/ProfileAccounts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/Alert";
@@ -76,13 +77,11 @@ export default async function ProfilePage() {
             {user.plan !== "free" && (
               <span className="text-muted"> · {profile.subscriptionUntil ? fmt(t.plans.until, { date: formatDateTime(profile.subscriptionUntil, locale, false) }) : t.plans.unlimited}</span>
             )}
-            {!user.staff && (
-              <p className="mt-1">
-                <Link href="/billing" className="font-semibold text-accent hover:underline">
-                  {t.plans.lockedCta}
-                </Link>
-              </p>
-            )}
+            <p className="mt-1">
+              <Link href="/billing" className="font-semibold text-accent hover:underline">
+                {t.plans.lockedCta}
+              </Link>
+            </p>
           </div>
         </div>
       )}
@@ -108,14 +107,27 @@ export default async function ProfilePage() {
           <p className="border-t border-line pt-3 text-[12px] text-muted">{fmt(t.profile.memberSince, { date: formatDateTime(profile.createdAt, locale, false) })}</p>
         </SideCard>
 
+        {/* Hisoblar: boshqa hisobga o'tish, hisob qo'shish va chiqish (yuqori paneldagi rasm shu sahifaga olib keladi). */}
+        <SideCard Icon={UsersRound} title={t.accounts.title}>
+          <ProfileAccounts demo={user.demo} />
+        </SideCard>
+
         {isSeller && (
-          <SideCard Icon={Store} title={t.profile.publicPage}>
-            <p className="text-muted">{t.partners.growText}</p>
-            <CopyLink path={`/suppliers/${user.id}`} />
-            <LinkButton href={`/suppliers/${user.id}`} variant="secondary" className="w-fit">
-              {t.partners.previewPage}
-            </LinkButton>
-          </SideCard>
+          <>
+            <SideCard Icon={Megaphone} title={t.partners.growTitle}>
+              <p className="text-muted">{t.partners.growText}</p>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-semibold tracking-wide text-muted uppercase">{t.partners.pageLink}</span>
+                <CopyLink path={`/suppliers/${user.id}`} />
+              </div>
+              <LinkButton href={`/suppliers/${user.id}`} variant="secondary" className="w-fit">
+                {t.partners.previewPage}
+              </LinkButton>
+            </SideCard>
+            <SideCard Icon={Percent} title={t.partners.termsTitle}>
+              <p className="text-muted">{t.partners.termsText}</p>
+            </SideCard>
+          </>
         )}
       </aside>
       </div>
