@@ -15,6 +15,7 @@ import { PlanLocked } from "@/components/plans/PlanLocked";
 import { formatAmount } from "@/lib/catalog";
 import { ShopList } from "@/components/analytics/ShopList";
 import { ShopPanel } from "@/components/analytics/ShopPanel";
+import { BuyerOrderTabs } from "@/components/orders/BuyerOrderTabs";
 import { TopProductsList } from "@/components/dashboard/TopProductsList";
 import { buyerAnalytics, change, PERIODS, periodOf, rangeFor, sellerAnalytics, type Period, type TrendPoint } from "@/server/analytics";
 import { listSellerProducts } from "@/server/products";
@@ -54,6 +55,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     const avg = (x: { value: number; orders: number }) => (x.orders ? x.value / x.orders : 0);
     return (
       <section className="flex flex-col gap-5">
+        <BuyerOrderTabs current="spending" t={t} />
         {header}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <DeltaStat label={`${a.spend}, ${t.common.sum}`} value={formatAmount(r.current.value)} delta={change(r.current.value, r.previous.value)} upIsGood={false} versus={versus} />

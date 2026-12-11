@@ -25,7 +25,7 @@ export function AppHeader({ user }: { user: SessionUser }) {
   const { t } = useI18n();
   const [badges, refreshBadges] = useBadges();
   const { drawer, setDrawer } = useShell();
-  const companyOwner = user.role === "seller" && !user.isAdmin;
+  const member = !user.isAdmin;
 
   return (
     <header className="sticky top-0 z-30 text-text">
@@ -79,14 +79,14 @@ export function AppHeader({ user }: { user: SessionUser }) {
               <CountBadge count={badges.cart} />
             </Link>
           )}
-          {companyOwner && (
+          {member && (
             <Link href="/settings" aria-label={t.header.settings} title={t.header.settings} className={headerIconClass}>
               <Settings size={20} aria-hidden />
             </Link>
           )}
           <ThemeToggle className={clsx(headerIconClass, "hidden md:flex")} />
-          {/* Kompaniya: rasm bosilsa — to'g'ridan-to'g'ri Profil (hisoblar va chiqish ham o'sha yerda). */}
-          {companyOwner ? (
+          {/* Do'kon va kompaniya: rasm bosilsa — to'g'ridan-to'g'ri Profil (hisoblar va chiqish ham o'sha yerda). */}
+          {member ? (
             <Link href="/profile" aria-label={t.header.profile} className="ml-1.5 flex items-center gap-2 rounded-full py-1 pr-1 pl-1 transition-colors hover:bg-surface-2/80 sm:pr-3">
               <Avatar name={user.name} src={user.logo} size="sm" circle className="size-9" />
               <span className="hidden text-[14px] font-semibold sm:inline">{t.header.profile}</span>

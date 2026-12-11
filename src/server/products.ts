@@ -250,31 +250,6 @@ export async function archiveProduct(sellerId: string, id: string): Promise<bool
   return res.modifiedCount === 1;
 }
 
-/** Do'kon saqlagan mahsulotlar. */
-export async function listFavorites(buyerId: string): Promise<ProductView[]> {
-  await connectDb();
-  const u = await User.findById(buyerId, { favorites: 1, demo: 1 }).lean();
-  const ids = (u?.favorites ?? []).map(String);
-  if (!ids.length) return [];
-  return (await listCatalog({ ids, page: 1, demo: Boolean(u?.demo) })).items;
-}
-
-export async function toggleFavorite(buyerId: string, productId: string): Promise<boolean> {
-  if (!isValidObjectId(productId)) return false;
-  await connectDb();
-  const u = await User.findById(buyerId, { favorites: 1 });
-  if (!u) return false;
-  const has = u.favorites.some((f) => String(f) === productId);
-  await User.updateOne({ _id: buyerId }, has ? { $pull: { favorites: productId } } : { $addToSet: { favorites: productId } });
-  return !has;
-}
-
-export async function isFavorite(buyerId: string, productId: string): Promise<boolean> {
-  if (!isValidObjectId(productId)) return false;
-  await connectDb();
-  return (await User.countDocuments({ _id: buyerId, favorites: productId })) > 0;
-}
-
 /** Katalogni bitta sotuvchi bo'yicha ko'rsatganda sarlavha uchun. */
 export async function getProductSeller(sellerId: string): Promise<string | null> {
   if (!isValidObjectId(sellerId)) return null;
@@ -323,7 +298,7 @@ export type RankedProduct = { product: ProductView; value: number };
 /**
  * Kompaniyaning eng yaxshi mahsulotlari:
  * - bestSelling — bekor qilinmagan buyurtmalardagi jami sotilgan miqdor bo'yicha;
- * - popular — nechta do'kon tanlagan: buyurtma qilgan yoki saqlagan (sevimlilar) do'konlar soni bo'yicha.
+ * - popular — nechta do'kon tanlagan: mahsulotni buyurtma qilgan do'konlar soni bo'yicha.
  * Bazaga 2 bosqichda: uchta agregatsiya parallel, keyin ikkala ro'yxat uchun bitta katalog so'rovi
  * (u faqat faol mahsulotlarni qaytaradi — arxivlanganlar shu yerda tushib qoladi).
  */
@@ -334,7 +309,7 @@ export async function getSellerHighlights(sellerId: string, limit = 4): Promise<
   // Arxivlangan mahsulotlar keyin chiqarib tashlanadi — zaxira bilan olinadi.
   const take = limit * 3;
 
-  const [sold, buyers, saved] = await Promise.all([
+  const [sold, buyers] = await Promise.all([
     Order.aggregate<{ _id: Types.ObjectId; value: number }>([
       { $match: { seller, status: { $ne: "cancelled" } } },
       { $unwind: "$items" },
@@ -347,18 +322,11 @@ export async function getSellerHighlights(sellerId: string, limit = 4): Promise<
       { $unwind: "$items" },
       { $group: { _id: { product: "$items.product", buyer: "$buyer" } } },
     ]),
-    User.aggregate<{ _id: { product: Types.ObjectId; buyer: Types.ObjectId } }>([
-      { $match: { role: "buyer", "favorites.0": { $exists: true } } },
-      { $unwind: "$favorites" },
-      { $lookup: { from: Product.collection.name, localField: "favorites", foreignField: "_id", pipeline: [{ $match: { seller } }, { $project: { _id: 1 } }], as: "p" } },
-      { $match: { "p.0": { $exists: true } } },
-      { $group: { _id: { product: "$favorites", buyer: "$_id" } } },
-    ]),
   ]);
 
-  // Bir do'kon ham buyurtma qilib, ham saqlagan bo'lsa — bir marta sanaladi.
+  // Mahsulotni buyurtma qilgan do'konlar soni.
   const shops = new Map<string, Set<string>>();
-  for (const { _id } of [...buyers, ...saved]) {
+  for (const { _id } of buyers) {
     const key = String(_id.product);
     if (!shops.has(key)) shops.set(key, new Set());
     shops.get(key)!.add(String(_id.buyer));

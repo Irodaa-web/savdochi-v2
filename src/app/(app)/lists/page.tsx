@@ -1,4 +1,5 @@
 import { ListChecks } from "lucide-react";
+import { BuyerOrderTabs } from "@/components/orders/BuyerOrderTabs";
 import { PageTitle } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -19,6 +20,7 @@ export default async function ListsPage() {
 
   return (
     <section className="flex flex-col gap-5">
+      <BuyerOrderTabs current="lists" t={t} />
       <PageTitle lead={lists.length ? fmt(t.lists.count, { n: lists.length, max: MAX_LISTS }) : undefined}>{t.lists.title}</PageTitle>
       <p className="max-w-3xl text-[14px] text-muted">{t.lists.lead}</p>
       {lists.length === 0 ? (

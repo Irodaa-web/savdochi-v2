@@ -64,7 +64,6 @@ export interface UserDoc {
   };
   profile: Profile;
   /** Do'kon saqlagan mahsulotlar. */
-  favorites: Types.ObjectId[];
   /**
    * Kompaniya tarifi (lib/plans). Maydon yo'q — eski hisob (Premium deb olinadi).
    * Ataylab standart qiymatsiz: eski hujjat saqlanganda "free" yozilib, kompaniya bilmasdan tushib qolmasin.
@@ -157,7 +156,6 @@ const userSchema = new Schema<UserDoc>(
       linkExpires: { type: Date, default: null },
     },
     profile: { type: profileSchema, default: () => ({}) },
-    favorites: { type: [Schema.Types.ObjectId], ref: "Product", default: [] },
     plan: { type: String, enum: PLAN_CODES },
     planTrial: { type: Boolean },
     logo: { type: String, default: "", maxlength: 500 },

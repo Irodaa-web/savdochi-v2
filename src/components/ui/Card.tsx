@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /** Shisha karta: yarim shaffof yuza, yumshoq chegara va soya. */
@@ -20,10 +21,11 @@ export function PageTitle({ children, action, lead }: { children: ReactNode; act
   );
 }
 
-/** Ko'rsatkich kartasi: ustiga olib borilsa yengil ko'tariladi, tepasida ko'k nur chizig'i. */
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "danger" | "success" | "accent" }) {
-  return (
-    <div className="glass-card group relative overflow-hidden rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--c-shadow-lg)]">
+/** Ko'rsatkich kartasi: ustiga olib borilsa yengil ko'tariladi, tepasida ko'k nur chizig'i. href berilsa — havola. */
+export function Stat({ label, value, tone, href }: { label: string; value: ReactNode; tone?: "danger" | "success" | "accent"; href?: string }) {
+  const box = "glass-card group relative overflow-hidden rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--c-shadow-lg)]";
+  const inner = (
+    <>
       <span
         aria-hidden
         className={clsx(
@@ -42,7 +44,14 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
       <div className={clsx("relative mt-1.5 text-[22px] leading-none font-bold", tone === "danger" && "text-danger", tone === "success" && "text-success", tone === "accent" && "text-accent")}>
         {value}
       </div>
-    </div>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={clsx(box, "block hover:border-accent/40")}>
+      {inner}
+    </Link>
+  ) : (
+    <div className={box}>{inner}</div>
   );
 }
 
