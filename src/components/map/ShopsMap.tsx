@@ -1,176 +1,262 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import type * as Leaflet from "leaflet";
 import clsx from "clsx";
-import { BadgeCheck, ExternalLink, Handshake, Loader2, MapPin, MessageSquare, Phone, Store, X } from "lucide-react";
+import { BadgeCheck, ExternalLink, Handshake, Loader2, MapPin, MessageSquare, Pencil, Phone, Plus, Search, Store, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { fmt, useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import type { ShopLeadView } from "@/lib/shopLeads";
 import type { MapShop } from "@/server/shopsMap";
+import { distance, type ExternalShop, type LatLng, type MapEngine } from "./engine";
+import { ShopLeadForm, type LeadDraft } from "./ShopLeadForm";
 
-/** OpenStreetMap'dagi do'kon (Overpass API) — platformada ro'yxatdan o'tmagan bo'lishi mumkin. */
-type OsmShop = { id: string; name: string; kind: string; lat: number; lng: number; address: string; phone: string; hours: string };
-type Selected = { type: "platform"; shop: MapShop } | { type: "osm"; shop: OsmShop } | null;
+type Selected = { type: "platform"; shop: MapShop } | { type: "external"; shop: ExternalShop } | { type: "own"; shop: ShopLeadView } | null;
+type ExternalState = { state: "zoom" | "idle" | "loading" | "ready" | "error"; count: number };
 
-const OVERPASS = "https://overpass-api.de/api/interpreter";
-/** Ulgurji savdo uchun qiziq do'kon turlari (OpenStreetMap "shop" teglari). */
-export const OSM_KINDS = ["supermarket", "convenience", "general", "grocery", "greengrocer", "kiosk", "beverages", "butcher", "bakery", "dairy", "variety_store", "wholesale", "chemist", "hardware"] as const;
-/** OpenStreetMap do'konlari shu masshtabdan boshlab yuklanadi (aks holda so'rov juda katta bo'ladi). */
+const COLORS = { active: "#16a34a", incoming: "#d97706", outgoing: "#d97706", none: "#2563eb", own: "#7c3aed", external: "#64748b" } as const;
 const OSM_MIN_ZOOM = 13;
-const TASHKENT: [number, number] = [41.3111, 69.2797];
-const COLORS: Record<MapShop["status"] | "osm", string> = { active: "#16a34a", incoming: "#d97706", outgoing: "#d97706", none: "#2563eb", osm: "#64748b" };
-
-function pin(color: string, size = 26): Leaflet.DivIconOptions {
-  return {
-    className: "",
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size],
-    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35)"></span>`,
-  };
-}
-
-function dot(color: string): Leaflet.DivIconOptions {
-  return { className: "", iconSize: [12, 12], iconAnchor: [6, 6], html: `<span style="display:block;width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 3px rgba(15,23,42,.4)"></span>` };
-}
-
-/** Overpass so'rovi: xaritaning ko'rinib turgan qismidagi do'konlar (ko'pi bilan 400 ta). */
-function overpassQuery(b: Leaflet.LatLngBounds): string {
-  const box = `${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}`;
-  const re = `^(${OSM_KINDS.join("|")})$`;
-  return `[out:json][timeout:25];(node["shop"~"${re}"](${box});way["shop"~"${re}"](${box}););out center 400;`;
-}
-
-type OverpassElement = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
-
-export function parseOverpass(json: { elements?: OverpassElement[] }): OsmShop[] {
-  return (json.elements ?? []).flatMap((e) => {
-    const lat = e.lat ?? e.center?.lat;
-    const lng = e.lon ?? e.center?.lon;
-    const tags = e.tags ?? {};
-    if (lat == null || lng == null) return [];
-    const address = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(" ");
-    return [{ id: `${e.type}/${e.id}`, name: tags.name ?? tags["name:uz"] ?? tags["name:ru"] ?? "", kind: tags.shop ?? "", lat, lng, address, phone: tags.phone ?? tags["contact:phone"] ?? "", hours: tags.opening_hours ?? "" }];
-  });
-}
+const GOOGLE_MIN_ZOOM = 14;
+const emptyDraft = (point: LatLng | null): LeadDraft => ({ name: "", kind: "general", phone: "", address: "", point });
 
 /**
- * Kompaniya uchun do'konlar xaritasi: platformadagi do'konlar (hamkor / so'rov / yangi) va
- * OpenStreetMap'dagi O'zbekiston do'konlari — yangi mijozlarni topish uchun. Xarita: Leaflet + OpenStreetMap.
+ * Kompaniya uchun do'konlar xaritasi — yangi mijozlarni topish:
+ * - platformadagi do'konlar (hamkor / so'rov / yangi);
+ * - kompaniyalar o'zi qo'shgan do'konlar (platforma bazasi — hammaga ko'rinadi);
+ * - Google Maps do'konlari (kalit sozlangan bo'lsa, Google xaritasida) yoki OpenStreetMap do'konlari.
  */
-export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; total: number; companyLink: string }) {
-  const { t } = useI18n();
+export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapShop[]; total: number; companyLink: string; googleKey: string | null }) {
+  const { t, locale } = useI18n();
   const m = t.map;
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<Leaflet.Map | null>(null);
-  const platformLayer = useRef<Leaflet.LayerGroup | null>(null);
-  const osmLayer = useRef<Leaflet.LayerGroup | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [kind, setKind] = useState<"google" | "osm">(googleKey ? "google" : "osm");
+  const [engine, setEngine] = useState<MapEngine | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
-  const [showPlatform, setShowPlatform] = useState(true);
-  const [showOsm, setShowOsm] = useState(true);
-  const [osm, setOsm] = useState<{ state: "zoom" | "loading" | "ready" | "error"; count: number }>({ state: "zoom", count: 0 });
+  const [show, setShow] = useState({ platform: true, own: true, external: true });
   const [statuses, setStatuses] = useState<Record<string, MapShop["status"]>>({});
+  const [own, setOwn] = useState<ShopLeadView[]>([]);
+  const [external, setExternal] = useState<ExternalShop[]>([]);
+  const [ext, setExt] = useState<ExternalState>({ state: "zoom", count: 0 });
+  const [zoom, setZoom] = useState(12);
+  const [draft, setDraft] = useState<LeadDraft | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const pickingRef = useRef(false);
+  pickingRef.current = picking;
   const shopList = useMemo(() => shops.map((s) => ({ ...s, status: statuses[s.id] ?? s.status })), [shops, statuses]);
 
-  // Xaritani yaratish (bir marta): Leaflet faqat brauzerda yuklanadi.
+  // Xaritani yaratish: Google (kalit bo'lsa) yoki Leaflet. Google ishlamasa — Leaflet'ga qaytiladi.
   useEffect(() => {
+    const el = box.current;
+    if (!el) return;
     let cancelled = false;
+    let made: MapEngine | null = null;
+    const fallback = () => {
+      if (!cancelled) setKind("osm");
+    };
+    const create = kind === "google" && googleKey ? import("./googleEngine").then((g) => g.createGoogleEngine(el, googleKey, locale, fallback)) : import("./leafletEngine").then((l) => l.createLeafletEngine(el));
+    create
+      .then((e) => {
+        if (cancelled) return e.destroy();
+        made = e;
+        e.fit(shops, 14);
+        setZoom(e.zoom());
+        setEngine(e);
+      })
+      .catch(fallback);
+    return () => {
+      cancelled = true;
+      made?.destroy();
+      setEngine(null);
+      setExternal([]);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- xarita dvigatel turi o'zgarganda qayta yaratiladi
+  }, [kind]);
+
+  // Xarita surilganda: qo'shilgan do'konlar (bazadan) va OpenStreetMap do'konlari (bepul — avtomatik).
+  useEffect(() => {
+    if (!engine) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let abort: AbortController | null = null;
-    const cache = new Map<string, OsmShop[]>();
-    void import("leaflet").then((L) => {
-      if (cancelled || !box.current || mapRef.current) return;
-      const map = L.map(box.current, { zoomControl: true, attributionControl: true }).setView(TASHKENT, 12);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-      mapRef.current = map;
-      platformLayer.current = L.layerGroup().addTo(map);
-      osmLayer.current = L.layerGroup().addTo(map);
-      if (shops.length) map.fitBounds(L.latLngBounds(shops.map((s) => [s.lat, s.lng] as [number, number])).pad(0.2), { maxZoom: 14 });
-
-      const loadOsm = () => {
-        clearTimeout(timer);
-        timer = setTimeout(async () => {
-          if (map.getZoom() < OSM_MIN_ZOOM) {
-            osmLayer.current?.clearLayers();
-            setOsm({ state: "zoom", count: 0 });
+    const osmCache = new Map<string, ExternalShop[]>();
+    const load = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const z = engine.zoom();
+        setZoom(z);
+        const b = engine.bounds();
+        abort?.abort();
+        abort = new AbortController();
+        const signal = abort.signal;
+        const q = new URLSearchParams({ s: b.s.toFixed(5), w: b.w.toFixed(5), n: b.n.toFixed(5), e: b.e.toFixed(5) });
+        void fetch(`/api/v1/map/shops?${q}`, { signal, credentials: "same-origin" })
+          .then((r) => r.json())
+          .then((j: { ok: boolean; data?: ShopLeadView[] }) => {
+            if (j.ok && j.data) setOwn(j.data);
+          })
+          .catch(() => undefined);
+        if (engine.kind === "google") {
+          setExt((x) => (z < GOOGLE_MIN_ZOOM ? { state: "zoom", count: x.count } : x.state === "zoom" ? { state: "idle", count: x.count } : x));
+          return;
+        }
+        if (z < OSM_MIN_ZOOM) {
+          setExternal([]);
+          setExt({ state: "zoom", count: 0 });
+          return;
+        }
+        const key = [b.s, b.w, b.n, b.e].map((n) => n.toFixed(2)).join(",");
+        let list = osmCache.get(key);
+        if (!list) {
+          setExt((x) => ({ ...x, state: "loading" }));
+          try {
+            const { fetchOsmShops } = await import("./leafletEngine");
+            list = await fetchOsmShops(b, signal);
+            osmCache.set(key, list);
+          } catch (error) {
+            if ((error as Error).name !== "AbortError") setExt({ state: "error", count: 0 });
             return;
           }
-          const b = map.getBounds();
-          const key = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((n) => n.toFixed(2)).join(",");
-          let list = cache.get(key);
-          if (!list) {
-            abort?.abort();
-            abort = new AbortController();
-            setOsm((o) => ({ ...o, state: "loading" }));
-            try {
-              const res = await fetch(OVERPASS, { method: "POST", body: new URLSearchParams({ data: overpassQuery(b) }), signal: abort.signal });
-              if (!res.ok) throw new Error(String(res.status));
-              list = parseOverpass(await res.json());
-              cache.set(key, list);
-            } catch (error) {
-              if ((error as Error).name !== "AbortError") setOsm({ state: "error", count: 0 });
-              return;
-            }
-          }
-          osmLayer.current?.clearLayers();
-          for (const s of list) {
-            L.marker([s.lat, s.lng], { icon: L.divIcon(dot(COLORS.osm)), title: s.name || m.unnamed })
-              .on("click", () => setSelected({ type: "osm", shop: s }))
-              .addTo(osmLayer.current!);
-          }
-          setOsm({ state: "ready", count: list.length });
-        }, 500);
-      };
-      map.on("moveend", loadOsm);
-      loadOsm();
+        }
+        setExternal(list);
+        setExt({ state: "ready", count: list.length });
+      }, 450);
+    };
+    engine.onMove(load);
+    engine.onClick((p) => {
+      if (!pickingRef.current) return;
+      setPicking(false);
+      setDraft((d) => (d ? { ...d, point: p } : d));
     });
+    load();
     return () => {
-      cancelled = true;
       clearTimeout(timer);
       abort?.abort();
-      mapRef.current?.remove();
-      mapRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- xarita bir marta yaratiladi
-  }, []);
+  }, [engine]);
 
-  // Platforma do'konlari (holati o'zgarsa — rangi ham).
+  // Belgilar.
   useEffect(() => {
-    let cancelled = false;
-    void import("leaflet").then((L) => {
-      const layer = platformLayer.current;
-      if (cancelled || !layer) return;
-      layer.clearLayers();
-      for (const s of shopList) {
-        L.marker([s.lat, s.lng], { icon: L.divIcon(pin(COLORS[s.status])), title: s.name, zIndexOffset: 1000 })
-          .on("click", () => setSelected({ type: "platform", shop: s }))
-          .addTo(layer);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [shopList, osm.state]);
+    engine?.setMarkers(
+      "platform",
+      shopList.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.name, color: COLORS[s.status], shape: "pin" })),
+      (id) => {
+        const shop = shopList.find((s) => s.id === id);
+        if (shop) setSelected({ type: "platform", shop });
+      },
+    );
+  }, [engine, shopList]);
+  useEffect(() => {
+    engine?.setMarkers(
+      "own",
+      own.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.name, color: COLORS.own, shape: "square" })),
+      (id) => {
+        const shop = own.find((s) => s.id === id);
+        if (shop) setSelected({ type: "own", shop });
+      },
+    );
+  }, [engine, own]);
+  useEffect(() => {
+    engine?.setMarkers(
+      "external",
+      external.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.name || m.unnamed, color: COLORS.external, shape: "dot" })),
+      (id) => {
+        const shop = external.find((s) => s.id === id);
+        if (shop) setSelected({ type: "external", shop });
+      },
+    );
+  }, [engine, external, m.unnamed]);
+  useEffect(() => {
+    if (!engine) return;
+    engine.setVisible("platform", show.platform);
+    engine.setVisible("own", show.own);
+    engine.setVisible("external", show.external);
+  }, [engine, show]);
+  useEffect(() => {
+    engine?.setDraft(draft?.point ?? null);
+  }, [engine, draft?.point]);
+  useEffect(() => {
+    engine?.setPicking(picking);
+  }, [engine, picking]);
 
-  // Qatlamlarni yoqish/o'chirish.
+  // Telefonda panel xaritaning ostida: joy tanlanganda yoki do'kon bosilganda — panelga, joy tanlashda — xaritaga suriladi.
+  const narrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    for (const [layer, on] of [
-      [platformLayer.current, showPlatform],
-      [osmLayer.current, showOsm],
-    ] as const) {
-      if (!layer) continue;
-      if (on && !map.hasLayer(layer)) layer.addTo(map);
-      if (!on && map.hasLayer(layer)) map.removeLayer(layer);
+    if (narrow() && (selected || draft?.point)) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selected, draft?.point]);
+  useEffect(() => {
+    if (narrow() && picking) box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [picking]);
+
+  /** Google: xaritaning ko'rinib turgan qismidagi do'konlar (har bosishda bitta so'rov — tejamkor). */
+  const searchGoogle = useCallback(async () => {
+    if (!engine?.searchNearby) return;
+    const center = engine.center();
+    const b = engine.bounds();
+    const radius = Math.round(Math.min(50_000, Math.max(100, distance(center, { lat: b.n, lng: b.e }))));
+    setExt((x) => ({ ...x, state: "loading" }));
+    try {
+      const found = await engine.searchNearby(center, radius);
+      setExternal((prev) => {
+        const byId = new Map(prev.map((s) => [s.id, s]));
+        for (const s of found) byId.set(s.id, s);
+        return [...byId.values()];
+      });
+      setExt({ state: "ready", count: found.length });
+      setShow((v) => ({ ...v, external: true }));
+    } catch {
+      setExt({ state: "error", count: 0 });
     }
-  }, [showPlatform, showOsm]);
+  }, [engine]);
+
+  function startAdd() {
+    setSelected(null);
+    setNotice(null);
+    setDraft(emptyDraft(null));
+    setPicking(true);
+  }
+
+  function locate() {
+    if (!navigator.geolocation) {
+      setNotice(m.errGeo);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setPicking(false);
+        setDraft((d) => (d ? { ...d, point: p } : d));
+        engine?.panTo(p, 17);
+      },
+      () => setNotice(m.errGeo),
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  }
+
+  function saved(lead: ShopLeadView, created: boolean) {
+    setOwn((list) => [lead, ...list.filter((s) => s.id !== lead.id)]);
+    setDraft(null);
+    setPicking(false);
+    setShow((v) => ({ ...v, own: true }));
+    setSelected({ type: "own", shop: lead });
+    setNotice(created ? m.added : null);
+  }
+
+  async function remove(lead: ShopLeadView) {
+    if (!window.confirm(m.confirmDelete)) return;
+    setBusy("delete");
+    const res = await api(`/api/v1/map/shops/${lead.id}`, { method: "DELETE" });
+    setBusy(null);
+    if (!res.ok) return;
+    setOwn((list) => list.filter((s) => s.id !== lead.id));
+    setSelected(null);
+  }
 
   async function invite(shop: MapShop) {
     setBusy("invite");
@@ -189,39 +275,117 @@ export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; tota
     if (res.ok) router.push(`/chat?c=${res.data.id}`);
   }
 
-  const kindLabel = (k: string) => (m.kinds as Record<string, string>)[k] ?? m.kinds.other;
+  const kinds = m.kinds as Record<string, string>;
+  const kindLabel = (k: string) => kinds[k] ?? m.kinds.other;
   const statusLabel = { active: m.statusActive, incoming: m.statusIncoming, outgoing: m.statusOutgoing, none: m.statusNone } as const;
-  const osmNote = osm.state === "zoom" ? m.osmZoom : osm.state === "loading" ? m.osmLoading : osm.state === "error" ? m.osmError : fmt(m.osmCount, { n: osm.count });
+  const google = engine?.kind === "google";
+  const extNote = google
+    ? ext.state === "zoom"
+      ? m.googleZoom
+      : ext.state === "loading"
+        ? m.googleLoading
+        : ext.state === "error"
+          ? m.googleError
+          : ext.state === "ready"
+            ? fmt(m.googleCount, { n: ext.count })
+            : ""
+    : ext.state === "zoom"
+      ? m.osmZoom
+      : ext.state === "loading"
+        ? m.osmLoading
+        : ext.state === "error"
+          ? m.osmError
+          : fmt(m.osmCount, { n: ext.count });
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <Toggle on={showPlatform} onClick={() => setShowPlatform((v) => !v)} color={COLORS.none}>
+          <Toggle on={show.platform} onClick={() => setShow((v) => ({ ...v, platform: !v.platform }))} color={COLORS.none}>
             {fmt(m.layerPlatform, { n: shops.length })}
           </Toggle>
-          <Toggle on={showOsm} onClick={() => setShowOsm((v) => !v)} color={COLORS.osm}>
-            {m.layerOsm}
+          <Toggle on={show.own} onClick={() => setShow((v) => ({ ...v, own: !v.own }))} color={COLORS.own}>
+            {fmt(m.layerOwn, { n: own.length })}
           </Toggle>
-          <span className={clsx("flex items-center gap-1.5", osm.state === "error" ? "text-danger" : "text-muted")}>
-            {osm.state === "loading" && <Loader2 size={14} className="animate-spin" aria-hidden />}
-            {osmNote}
-          </span>
+          <Toggle on={show.external} onClick={() => setShow((v) => ({ ...v, external: !v.external }))} color={COLORS.external}>
+            {google ? m.layerGoogle : m.layerOsm}
+          </Toggle>
         </div>
-        <div ref={box} role="region" aria-label={m.title} className="relative z-0 h-[min(70dvh,640px)] min-h-[380px] overflow-hidden rounded-2xl border border-line" />
+
+        <div className="flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
+          {google && (
+            <button
+              type="button"
+              onClick={searchGoogle}
+              disabled={zoom < GOOGLE_MIN_ZOOM || ext.state === "loading"}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-accent/40 bg-surface px-3 font-semibold text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted"
+            >
+              {ext.state === "loading" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}
+              {m.googleSearch}
+            </button>
+          )}
+          <span className={clsx("flex items-center gap-1.5", ext.state === "error" ? "text-danger" : "text-muted")}>
+            {!google && ext.state === "loading" && <Loader2 size={14} className="animate-spin" aria-hidden />}
+            {extNote}
+          </span>
+          <button
+            type="button"
+            onClick={startAdd}
+            className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3 font-semibold text-accent-fg shadow-[var(--c-glow)] hover:opacity-90"
+          >
+            <Plus size={15} aria-hidden />
+            {m.add}
+          </button>
+        </div>
+
+        <div className="relative">
+          <div ref={box} role="region" aria-label={m.title} className="relative z-0 h-[min(70dvh,640px)] min-h-[380px] overflow-hidden rounded-2xl border border-line" />
+          {picking && (
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
+              <span className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-text px-4 py-2 text-[13px] font-semibold text-surface shadow-[var(--c-shadow-lg)]">
+                <MapPin size={15} aria-hidden />
+                {m.addPick}
+                <button type="button" onClick={() => setPicking(false)} aria-label={t.common.cancel} className="-mr-1 flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-surface/20">
+                  <X size={14} aria-hidden />
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
           <Legend color={COLORS.active}>{m.statusActive}</Legend>
           <Legend color={COLORS.incoming}>{m.statusPending}</Legend>
           <Legend color={COLORS.none}>{m.statusNone}</Legend>
-          <Legend color={COLORS.osm} round>
-            {m.legendOsm}
+          <Legend color={COLORS.own}>{m.legendOwn}</Legend>
+          <Legend color={COLORS.external} round>
+            {google ? m.legendGoogle : m.legendOsm}
           </Legend>
           <span>{fmt(m.noLocation, { n: Math.max(0, total - shops.length) })}</span>
         </div>
+        {google && <p className="text-[12px] text-muted">{m.googleNote}</p>}
       </div>
 
-      <aside className="glass-card flex flex-col gap-3 self-start rounded-2xl p-5 lg:sticky lg:top-24" aria-live="polite">
-        {!selected ? (
+      <aside ref={panel} className="glass-card flex scroll-mt-20 flex-col gap-3 self-start rounded-2xl p-5 lg:sticky lg:top-24" aria-live="polite">
+        {notice && !draft && <p className="rounded-xl bg-success-soft px-3 py-2 text-[13px] font-medium text-success">{notice}</p>}
+        {draft ? (
+          <>
+            {notice && <p className="text-[12px] text-danger">{notice}</p>}
+            <ShopLeadForm
+              draft={draft}
+              picking={picking}
+              onChange={setDraft}
+              onPick={() => setPicking(true)}
+              onLocate={locate}
+              onSaved={saved}
+              onCancel={() => {
+                setDraft(null);
+                setPicking(false);
+                setNotice(null);
+              }}
+            />
+          </>
+        ) : !selected ? (
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <MapPin size={28} className="text-accent" aria-hidden />
             <p className="font-semibold">{m.pickTitle}</p>
@@ -233,7 +397,7 @@ export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; tota
               {selected.type === "platform" ? (
                 <Avatar name={selected.shop.name} src={selected.shop.logo} size="md" />
               ) : (
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-muted">
+                <span className={clsx("flex size-10 shrink-0 items-center justify-center rounded-xl", selected.type === "own" ? "bg-[#7c3aed]/10 text-[#7c3aed]" : "bg-surface-2 text-muted")}>
                   <Store size={18} aria-hidden />
                 </span>
               )}
@@ -242,7 +406,13 @@ export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; tota
                   <span className="truncate">{selected.shop.name || m.unnamed}</span>
                   {selected.type === "platform" && selected.shop.verified && <BadgeCheck size={15} className="shrink-0 text-accent" aria-label={t.catalog.verified} />}
                 </p>
-                <p className="text-[13px] text-muted">{selected.type === "platform" ? `${t.regions[selected.shop.region]} · ${statusLabel[selected.shop.status]}` : `${kindLabel(selected.shop.kind)} · OpenStreetMap`}</p>
+                <p className="text-[13px] text-muted">
+                  {selected.type === "platform"
+                    ? `${t.regions[selected.shop.region]} · ${statusLabel[selected.shop.status]}`
+                    : selected.type === "own"
+                      ? `${kindLabel(selected.shop.kind)} · ${selected.shop.mine ? m.sourceMine : m.sourceOwn}`
+                      : `${selected.shop.source === "osm" ? kindLabel(selected.shop.kind) : selected.shop.kind || m.kinds.other} · ${selected.shop.source === "google" ? "Google Maps" : "OpenStreetMap"}`}
+                </p>
               </div>
               <button type="button" onClick={() => setSelected(null)} aria-label={t.common.close} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-surface-2">
                 <X size={16} aria-hidden />
@@ -274,31 +444,40 @@ export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; tota
               </>
             ) : (
               <>
-                {(selected.shop.address || selected.shop.phone || selected.shop.hours) && (
-                  <ul className="flex flex-col gap-1 text-[13px]">
-                    {selected.shop.address && <li>{selected.shop.address}</li>}
-                    {selected.shop.phone && (
-                      <li>
-                        <a href={`tel:${selected.shop.phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-                          <Phone size={13} aria-hidden />
-                          {selected.shop.phone}
-                        </a>
-                      </li>
-                    )}
-                    {selected.shop.hours && <li className="text-muted">{selected.shop.hours}</li>}
-                  </ul>
-                )}
+                <ShopFacts address={selected.shop.address} phone={selected.shop.phone} hours={selected.type === "external" ? selected.shop.hours : ""} />
                 <p className="text-[13px] text-muted">{m.osmHint}</p>
                 <div className="flex flex-col gap-2">
-                  <a href={`https://yandex.uz/maps/?pt=${selected.shop.lng},${selected.shop.lat}&z=18&l=map`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold hover:border-accent/40 hover:text-accent">
-                    <ExternalLink size={15} aria-hidden />
-                    {m.openYandex}
-                  </a>
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${selected.shop.lat},${selected.shop.lng}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold hover:border-accent/40 hover:text-accent">
-                    <ExternalLink size={15} aria-hidden />
-                    {m.openGoogle}
-                  </a>
+                  {selected.type === "external" && selected.shop.url ? (
+                    <ExtLink href={selected.shop.url}>{m.googleOpen}</ExtLink>
+                  ) : (
+                    <>
+                      <ExtLink href={`https://yandex.uz/maps/?pt=${selected.shop.lng},${selected.shop.lat}&z=18&l=map`}>{m.openYandex}</ExtLink>
+                      <ExtLink href={`https://www.google.com/maps/search/?api=1&query=${selected.shop.lat},${selected.shop.lng}`}>{m.openGoogle}</ExtLink>
+                    </>
+                  )}
                   <CopyInvite link={companyLink} label={m.copyInvite} done={m.copied} />
+                  {selected.type === "own" && selected.shop.mine && (
+                    <div className="flex gap-2 border-t border-line pt-3">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => {
+                          const s = selected.shop;
+                          setNotice(null);
+                          setSelected(null);
+                          setDraft({ id: s.id, name: s.name, kind: s.kind, phone: s.phone, address: s.address, point: { lat: s.lat, lng: s.lng } });
+                        }}
+                      >
+                        <Pencil size={15} aria-hidden />
+                        {m.edit}
+                      </Button>
+                      <Button type="button" variant="secondary" loading={busy === "delete"} onClick={() => remove(selected.shop)} className="text-danger">
+                        <Trash2 size={15} aria-hidden />
+                        {m.delete}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -306,6 +485,33 @@ export function ShopsMap({ shops, total, companyLink }: { shops: MapShop[]; tota
         )}
       </aside>
     </div>
+  );
+}
+
+function ShopFacts({ address, phone, hours }: { address: string; phone: string; hours: string }) {
+  if (!address && !phone && !hours) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-[13px]">
+      {address && <li>{address}</li>}
+      {phone && (
+        <li>
+          <a href={`tel:${phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
+            <Phone size={13} aria-hidden />
+            {phone}
+          </a>
+        </li>
+      )}
+      {hours && <li className="text-muted">{hours}</li>}
+    </ul>
+  );
+}
+
+function ExtLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line px-3 text-center text-[14px] font-semibold hover:border-accent/40 hover:text-accent">
+      <ExternalLink size={15} className="shrink-0" aria-hidden />
+      {children}
+    </a>
   );
 }
 

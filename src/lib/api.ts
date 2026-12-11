@@ -29,7 +29,8 @@ export type ApiErrorCode =
   | "SMS_DISABLED"
   | "TELEGRAM_DISABLED"
   | "CODE_INVALID"
-  | "ACCOUNT_INACTIVE";
+  | "ACCOUNT_INACTIVE"
+  | "SHOP_EXISTS";
 
 const STATUS: Record<ApiErrorCode, number> = {
   FORBIDDEN: 403,
@@ -54,6 +55,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   TELEGRAM_DISABLED: 404,
   CODE_INVALID: 400,
   ACCOUNT_INACTIVE: 403,
+  SHOP_EXISTS: 409,
 };
 
 /** Biznes qoidasi buzilganda server funksiyalari tashlaydigan xato. */

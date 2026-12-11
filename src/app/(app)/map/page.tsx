@@ -6,7 +6,11 @@ import { shopsForMap } from "@/server/shopsMap";
 
 export const metadata = { title: "Do'konlar xaritasi" };
 
-/** Kompaniya: do'konlar xaritasi — platformadagi do'konlar va OpenStreetMap'dagi do'konlar (yangi mijozlar topish). */
+/**
+ * Kompaniya: do'konlar xaritasi — platformadagi do'konlar, kompaniyalar qo'shgan do'konlar va Google Maps
+ * (GOOGLE_MAPS_API_KEY sozlangan bo'lsa) yoki OpenStreetMap do'konlari — yangi mijozlar topish uchun.
+ * Kalit brauzerga beriladi: Google Cloud'da u faqat sayt manzili (HTTP referrer) bilan cheklangan bo'lishi kerak.
+ */
 export default async function ShopsMapPage() {
   const user = await requireUser("seller");
   const t = getDictionary(await getLocale());
@@ -14,7 +18,7 @@ export default async function ShopsMapPage() {
   return (
     <section className="flex flex-col gap-5">
       <PageTitle lead={t.map.lead}>{t.map.title}</PageTitle>
-      <ShopsMap shops={shops} total={total} companyLink={`/suppliers/${user.id}`} />
+      <ShopsMap shops={shops} total={total} companyLink={`/suppliers/${user.id}`} googleKey={process.env.GOOGLE_MAPS_API_KEY?.trim() || null} />
     </section>
   );
 }

@@ -17,6 +17,7 @@ import "./PushSub";
 import "./Product";
 import "./RateLimit";
 import "./Review";
+import "./ShopLead";
 import "./SmsCode";
 import "./StoreStock";
 import "./Ticket";
