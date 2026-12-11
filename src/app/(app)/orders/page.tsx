@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ClipboardList, FileSpreadsheet, Search } from "lucide-react";
 import Link from "next/link";
 import { PaymentPill, StatusPill } from "@/components/orders/StatusPill";
+import { BuyerOrderTabs } from "@/components/orders/BuyerOrderTabs";
 import { PageTitle, Pill, Stat } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatDateTime } from "@/i18n/format";
@@ -40,6 +41,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   return (
     <section className="flex flex-col gap-5">
+      {!isSeller && <BuyerOrderTabs current="orders" t={t} />}
       <PageTitle
         action={
           <>

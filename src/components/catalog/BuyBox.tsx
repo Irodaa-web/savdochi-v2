@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Minus, Plus, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,15 +11,14 @@ import { api } from "@/lib/apiClient";
 import { refreshBadges } from "@/components/shell/useBadges";
 import { formatAmount, unitPriceFor, type PriceTier } from "@/lib/catalog";
 
-type Props = { productId: string; price: number; salePrice: number | null; tiers: PriceTier[]; minOrder: number; stock: number; unit: string; saved: boolean };
+type Props = { productId: string; price: number; salePrice: number | null; tiers: PriceTier[]; minOrder: number; stock: number; unit: string };
 
-/** Mahsulot sahifasidagi xarid bloki: miqdor, jami narx, savatga qo'shish, saqlash. */
-export function BuyBox({ productId, price, salePrice, tiers, minOrder, stock, unit, saved: savedInitial }: Props) {
+/** Mahsulot sahifasidagi xarid bloki: miqdor, jami narx, savatga qo'shish. */
+export function BuyBox({ productId, price, salePrice, tiers, minOrder, stock, unit }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [qty, setQty] = useState(minOrder);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(savedInitial);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const available = stock >= minOrder;
   const unitPrice = unitPriceFor(qty, price, tiers, salePrice);
@@ -38,11 +37,6 @@ export function BuyBox({ productId, price, salePrice, tiers, minOrder, stock, un
       const errors = t.errors as Record<string, string>;
       setMessage({ tone: "danger", text: errors[res.error] ?? errors.SERVER_ERROR! });
     }
-  }
-
-  async function toggleSave() {
-    const res = await api<{ saved: boolean }>("/api/v1/favorites", { body: { productId } });
-    if (res.ok) setSaved(res.data.saved);
   }
 
   return (
@@ -75,15 +69,10 @@ export function BuyBox({ productId, price, salePrice, tiers, minOrder, stock, un
           </div>
         </>
       )}
-      <div className="flex gap-2">
-        <Button type="button" onClick={add} loading={busy} disabled={!available || qty < minOrder || qty > stock} className="flex-1" size="lg">
-          <ShoppingCart size={18} aria-hidden />
-          {t.catalog.addToCart}
-        </Button>
-        <Button type="button" variant="secondary" size="lg" onClick={toggleSave} aria-pressed={saved} aria-label={saved ? t.favorites.remove : t.favorites.add} title={saved ? t.favorites.remove : t.favorites.add}>
-          <Heart size={18} aria-hidden className={saved ? "fill-accent text-accent" : undefined} />
-        </Button>
-      </div>
+      <Button type="button" onClick={add} loading={busy} disabled={!available || qty < minOrder || qty > stock} className="w-full" size="lg">
+        <ShoppingCart size={18} aria-hidden />
+        {t.catalog.addToCart}
+      </Button>
       {message && (
         <Alert tone={message.tone}>
           {message.text}

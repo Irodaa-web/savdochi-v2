@@ -10,7 +10,7 @@ import { RatingBadge } from "@/components/reviews/Stars";
 import { BuyBox } from "@/components/catalog/BuyBox";
 import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { StartChatButton } from "@/components/chat/StartChatButton";
-import { getProduct, isFavorite, productVisibleTo } from "@/server/products";
+import { getProduct, productVisibleTo } from "@/server/products";
 import { Avatar } from "@/components/ui/Avatar";
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,7 +87,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             )}
 
             {user.role === "buyer" && !user.isAdmin && (
-              <BuyBox productId={p.id} price={p.price} salePrice={p.sale?.price ?? null} tiers={p.priceTiers} minOrder={p.minOrder} stock={p.stock} unit={unit} saved={await isFavorite(user.id, p.id)} />
+              <BuyBox productId={p.id} price={p.price} salePrice={p.sale?.price ?? null} tiers={p.priceTiers} minOrder={p.minOrder} stock={p.stock} unit={unit} />
             )}
           </div>
 

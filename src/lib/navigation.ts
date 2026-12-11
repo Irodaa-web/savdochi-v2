@@ -10,12 +10,10 @@ import {
   Crown,
   CupSoda,
   FlaskConical,
-  Heart,
   Home,
   LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
-  ListChecks,
   MessageSquare,
   Package,
   ScrollText,
@@ -38,8 +36,8 @@ export type NavItem = { href: string; label: keyof Dictionary["nav"]; Icon: Luci
 
 export const CATEGORY_ICONS: Record<CategoryCode, LucideIcon> = { food: Apple, drinks: CupSoda, household: SprayCan, construction: BrickWall, electronics: Cpu, other: Shapes };
 
-/** Sidebar bandi: belgi, nom, raqamli belgi (savat/chat/buyurtmalar) va ochiladigan ichki sahifalar. */
-export type SideItem = { href: string; Icon: LucideIcon; label: (t: Dictionary) => string; badge?: "cart" | "chats" | "orders" | "tickets" | "planRequests"; children?: NavLink[]; exact?: boolean };
+/** Sidebar bandi: belgi, nom, raqamli belgi (savat/chat/buyurtmalar), ochiladigan ichki sahifalar; also — shu bandga tegishli boshqa sahifalar (ular ochiq bo'lsa ham band faol). */
+export type SideItem = { href: string; Icon: LucideIcon; label: (t: Dictionary) => string; badge?: "cart" | "chats" | "orders" | "tickets" | "planRequests"; children?: NavLink[]; exact?: boolean; also?: string[] };
 export type SideGroup = { title: (t: Dictionary) => string; items: SideItem[] };
 
 /**
@@ -75,18 +73,15 @@ export const sidebarNav: Record<Role, SideGroup[]> = {
       title: (t) => t.navMenu.groupMain,
       items: [
         { href: "/", Icon: Home, label: (t) => t.nav.dashboard },
-        // Kamroq ishlatiladigan sahifalar menyuni cho'zmasligi uchun tegishli bo'lim ichida (▾).
-        { href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog, children: [{ href: "/favorites", Icon: Heart, label: (t) => t.favorites.title }] },
+        { href: "/catalog", Icon: LayoutGrid, label: (t) => t.nav.catalog },
         { href: "/cart", Icon: ShoppingCart, label: (t) => t.nav.cart, badge: "cart" },
         {
           href: "/orders",
           Icon: ClipboardList,
           label: (t) => t.nav.orders,
           badge: "orders",
-          children: [
-            { href: "/lists", Icon: ListChecks, label: (t) => t.navMenu.lists },
-            { href: "/analytics", Icon: ChartColumn, label: (t) => t.navMenu.spending },
-          ],
+          // Doimiy ro'yxatlar va xarajatlar tahlili — Buyurtmalar sahifasidagi bo'limlar.
+          also: ["/lists", "/analytics"],
         },
       ],
     },
@@ -99,10 +94,7 @@ export const sidebarNav: Record<Role, SideGroup[]> = {
     },
     {
       title: (t) => t.navMenu.groupContact,
-      items: [
-        { href: "/partners", Icon: Users, label: (t) => t.nav.partners },
-        { href: "/chat", Icon: MessageSquare, label: (t) => t.nav.chat, badge: "chats" },
-      ],
+      items: [{ href: "/partners", Icon: Users, label: (t) => t.nav.partners }],
     },
   ],
 };

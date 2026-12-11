@@ -8,7 +8,6 @@ import {
   PanelLeftOpen,
   Plus,
   Settings,
-  UserRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -49,18 +48,11 @@ export function AppSidebar({ user }: { user: SessionUser }) {
   // Kompyuterda yig'ilgan holat faqat lg dan katta ekranda amal qiladi; telefondagi panel doim to'liq.
   const mini = collapsed;
 
-  // Kompaniya egasi: profil, sozlamalar va chat — yuqori panelda; pastda faqat Yordam va til.
-  const companyOwner = user.role === "seller" && !user.isAdmin;
-  const footer: { href: string; Icon: LucideIcon; label: string }[] =
-    user.isAdmin
-      ? [{ href: "/settings", Icon: Settings, label: t.header.settings }]
-      : companyOwner
-        ? [{ href: "/help", Icon: CircleHelp, label: t.header.help }]
-        : [
-          { href: "/profile", Icon: UserRound, label: t.header.profile },
-          { href: "/settings", Icon: Settings, label: t.header.settings },
-          { href: "/help", Icon: CircleHelp, label: t.header.help },
-        ];
+  // Do'kon va kompaniya: profil, sozlamalar va chat — yuqori panelda; pastda faqat Yordam va til.
+  const member = !user.isAdmin;
+  const footer: { href: string; Icon: LucideIcon; label: string }[] = member
+    ? [{ href: "/help", Icon: CircleHelp, label: t.header.help }]
+    : [{ href: "/settings", Icon: Settings, label: t.header.settings }];
 
   // Tezkor amal faqat kompaniyada (do'kon uchun savat ro'yxatning o'zida, belgi bilan).
   const quick =
@@ -215,8 +207,8 @@ export function AppSidebar({ user }: { user: SessionUser }) {
             <div className="min-w-0 flex-1">
               <LanguageSwitch />
             </div>
-            {/* Kompaniya: mavzu — yuqori panelda va Sozlamalarda, chiqish — Profilda. */}
-            {!companyOwner && (
+            {/* Do'kon va kompaniya: mavzu — yuqori panelda va Sozlamalarda, chiqish — Profilda. */}
+            {!member && (
               <>
                 <ThemeToggle className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:text-accent" />
                 <LogoutButton compact />
@@ -253,9 +245,9 @@ function SideLink({
   count: number;
 }) {
   const { t } = useI18n();
-  // Ichki sahifa ochiq bo'lsa (masalan, Katalog ichidagi Saqlanganlar) — bo'lim ham faol va ochiq.
+  // Ichki yoki tegishli sahifa ochiq bo'lsa (masalan, Buyurtmalardagi Ro'yxatlar) — bo'lim ham faol.
   const inChild = Boolean(item.children?.some((c) => !c.href.includes("?") && isActive(pathname, c.href)));
-  const active = isActive(pathname, item.href, item.exact) || inChild;
+  const active = isActive(pathname, item.href, item.exact) || inChild || Boolean(item.also?.some((h) => isActive(pathname, h)));
   const [open, setOpen] = useState(active);
   // Ichki sahifa manzili so'rov qismi bilan solishtiriladi: /catalog va /catalog?view=products alohida.
   const search = useSearchParams().toString();

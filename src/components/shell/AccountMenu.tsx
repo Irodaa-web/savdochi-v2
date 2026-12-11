@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  CircleHelp,
-  Heart,
-  LogOut,
-  Settings,
-  ShieldCheck,
-  UserRound,
-  Users,
-  Wallet,
-  Warehouse,
-} from "lucide-react";
+import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -28,6 +18,7 @@ import { AccountSwitcher, CurrentMark } from "./AccountSwitcher";
 const itemClass =
   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-text transition-colors hover:bg-accent-soft/70 hover:text-accent";
 
+/** Administrator hisob menyusi (do'kon va kompaniyada rasm bosilsa — to'g'ridan-to'g'ri Profil). */
 export function AccountMenu({ user }: { user: SessionUser }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -77,77 +68,22 @@ export function AccountMenu({ user }: { user: SessionUser }) {
               {user.name}
             </div>
             <div className="truncate text-[12px] text-muted">
-              {`${user.isAdmin ? t.admin.title : t.roles[user.role]} · ${formatPhone(user.phone)}`}
+              {`${t.admin.title} · ${formatPhone(user.phone)}`}
             </div>
             </div>
             <CurrentMark />
           </div>
           {/* Hisoblar: boshqa saqlangan hisoblarga o'tish va yangi hisob qo'shish (demo hisobda — yo'q). */}
           {!user.demo && <AccountSwitcher onCount={setAccounts} />}
-          {!user.isAdmin && (
-            <>
-              <Link
-                role="menuitem"
-                href="/profile"
-                onClick={close}
-                className={itemClass}
-              >
-                <UserRound size={16} aria-hidden />
-                {t.header.profile}
-              </Link>
-              <Link
-                role="menuitem"
-                href="/partners"
-                onClick={close}
-                className={itemClass}
-              >
-                <Users size={16} aria-hidden />
-                {t.header.myPartners}
-              </Link>
-              <Link
-                role="menuitem"
-                href="/debts"
-                onClick={close}
-                className={itemClass}
-              >
-                <Wallet size={16} aria-hidden />
-                {t.header.debts}
-              </Link>
-              {user.role === "buyer" && (
-                <>
-                  <Link
-                    role="menuitem"
-                    href="/stock"
-                    onClick={close}
-                    className={itemClass}
-                  >
-                    <Warehouse size={16} aria-hidden />
-                    {t.nav.stock}
-                  </Link>
-                  <Link
-                    role="menuitem"
-                    href="/favorites"
-                    onClick={close}
-                    className={itemClass}
-                  >
-                    <Heart size={16} aria-hidden />
-                    {t.favorites.title}
-                  </Link>
-                </>
-              )}
-            </>
-          )}
-          {user.isAdmin && (
-            <Link
-              role="menuitem"
-              href="/admin"
-              onClick={close}
-              className={itemClass}
-            >
-              <ShieldCheck size={16} aria-hidden />
-              {t.admin.title}
-            </Link>
-          )}
+          <Link
+            role="menuitem"
+            href="/admin"
+            onClick={close}
+            className={itemClass}
+          >
+            <ShieldCheck size={16} aria-hidden />
+            {t.admin.title}
+          </Link>
           <Link
             role="menuitem"
             href="/settings"
@@ -157,17 +93,6 @@ export function AccountMenu({ user }: { user: SessionUser }) {
             <Settings size={16} aria-hidden />
             {t.header.settings}
           </Link>
-          {!user.isAdmin && (
-            <Link
-              role="menuitem"
-              href="/help"
-              onClick={close}
-              className={itemClass}
-            >
-              <CircleHelp size={16} aria-hidden />
-              {t.header.help}
-            </Link>
-          )}
           <div className="my-1.5 flex items-center justify-between gap-2 border-t border-line px-3 pt-3 pb-1.5">
             <span className="text-[13px] text-muted">{t.header.language}</span>
             <LanguageSwitch />
