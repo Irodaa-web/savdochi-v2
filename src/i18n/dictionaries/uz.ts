@@ -1610,6 +1610,8 @@ const uz = {
     errPhone: "Telefon raqami noto‘g‘ri. Masalan: 90 123 45 67.",
     errLocation: "Joyni O‘zbekiston hududida tanlang.",
     errGeo: "Joylashuvingizni aniqlab bo‘lmadi — xaritada bosib tanlang.",
+    leadPlatform: "Hamkor do‘konlaringiz va platformada ro‘yxatdan o‘tgan, hali hamkor bo‘lmagan do‘konlar — yangi hamkorlar toping.",
+    cardTextPlatform: "Hamkorlaringiz va platformadagi boshqa do‘konlar bir xaritada. Do‘konni tanlab, hamkorlik taklif qiling yoki yozing.",
     kinds: { supermarket: "Supermarket", convenience: "Magazin", general: "Do‘kon", grocery: "Oziq-ovqat do‘koni", greengrocer: "Meva-sabzavot", kiosk: "Kiosk", beverages: "Ichimliklar", butcher: "Go‘sht do‘koni", bakery: "Non do‘koni", dairy: "Sut mahsulotlari", variety_store: "Universal do‘kon", wholesale: "Ulgurji savdo", chemist: "Maishiy kimyo", hardware: "Qurilish mollari", other: "Do‘kon" },
   },
   shops: {

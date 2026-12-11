@@ -9,6 +9,7 @@ import { LinkButton } from "@/components/ui/LinkButton";
 import { fmt } from "@/i18n/format";
 import { getDictionary, getLocale } from "@/i18n/server";
 import { requireUser } from "@/lib/auth/guard";
+import { mapDiscoveryEnabled } from "@/lib/mapDiscovery";
 import { VerifyBanner } from "@/components/seller/VerifyBanner";
 import { PlanBanner } from "@/components/plans/PlanBanner";
 import { formatAmount } from "@/lib/catalog";
@@ -67,7 +68,7 @@ export default async function DashboardPage() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] font-semibold">{t.map.cardTitle}</h2>
-          <p className="mt-1 text-[14px] text-muted">{t.map.cardText}</p>
+          <p className="mt-1 text-[14px] text-muted">{mapDiscoveryEnabled() ? t.map.cardText : t.map.cardTextPlatform}</p>
           <p className="mt-1.5 text-[13px] font-medium">{fmt(t.map.cardStats, { total: mapStats.total, mapped: mapStats.mapped })}</p>
         </div>
         <LinkButton href="/map" className="shrink-0">

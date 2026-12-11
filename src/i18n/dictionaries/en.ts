@@ -1612,6 +1612,8 @@ const en: Dictionary = {
     errPhone: "Invalid phone number. Example: 90 123 45 67.",
     errLocation: "Pick a location inside Uzbekistan.",
     errGeo: "Could not detect your location — tap the map instead.",
+    leadPlatform: "Your partner shops and shops registered on the platform that are not partners yet — find new partners.",
+    cardTextPlatform: "Your partners and other shops on the platform on one map. Pick a shop to propose a partnership or message it.",
     kinds: { supermarket: "Supermarket", convenience: "Convenience store", general: "Shop", grocery: "Grocery", greengrocer: "Fruit & vegetables", kiosk: "Kiosk", beverages: "Beverages", butcher: "Butcher", bakery: "Bakery", dairy: "Dairy", variety_store: "Variety store", wholesale: "Wholesale", chemist: "Household chemicals", hardware: "Hardware", other: "Shop" },
   },
   shops: {

@@ -24,12 +24,12 @@ const GOOGLE_MIN_ZOOM = 14;
 const emptyDraft = (point: LatLng | null): LeadDraft => ({ name: "", kind: "general", phone: "", address: "", point });
 
 /**
- * Kompaniya uchun do'konlar xaritasi — yangi mijozlarni topish:
+ * Kompaniya uchun do'konlar xaritasi — yangi mijozlarni topish (discovery o'chiq bo'lsa — faqat birinchi band):
  * - platformadagi do'konlar (hamkor / so'rov / yangi);
  * - kompaniyalar o'zi qo'shgan do'konlar (platforma bazasi — hammaga ko'rinadi);
  * - Google Maps do'konlari (kalit sozlangan bo'lsa, Google xaritasida) yoki OpenStreetMap do'konlari.
  */
-export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapShop[]; total: number; companyLink: string; googleKey: string | null }) {
+export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { shops: MapShop[]; total: number; companyLink: string; googleKey: string | null; discovery: boolean }) {
   const { t, locale } = useI18n();
   const m = t.map;
   const router = useRouter();
@@ -95,6 +95,8 @@ export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapS
         abort?.abort();
         abort = new AbortController();
         const signal = abort.signal;
+        // Yangi do'konlarni qidirish o'chiq bo'lsa — faqat platforma do'konlari (bazaga va tashqi manbalarga so'rov yo'q).
+        if (!discovery) return;
         const q = new URLSearchParams({ s: b.s.toFixed(5), w: b.w.toFixed(5), n: b.n.toFixed(5), e: b.e.toFixed(5) });
         void fetch(`/api/v1/map/shops?${q}`, { signal, credentials: "same-origin" })
           .then((r) => r.json())
@@ -139,7 +141,7 @@ export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapS
       clearTimeout(timer);
       abort?.abort();
     };
-  }, [engine]);
+  }, [engine, discovery]);
 
   // Belgilar.
   useEffect(() => {
@@ -300,43 +302,47 @@ export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapS
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <Toggle on={show.platform} onClick={() => setShow((v) => ({ ...v, platform: !v.platform }))} color={COLORS.none}>
-            {fmt(m.layerPlatform, { n: shops.length })}
-          </Toggle>
-          <Toggle on={show.own} onClick={() => setShow((v) => ({ ...v, own: !v.own }))} color={COLORS.own}>
-            {fmt(m.layerOwn, { n: own.length })}
-          </Toggle>
-          <Toggle on={show.external} onClick={() => setShow((v) => ({ ...v, external: !v.external }))} color={COLORS.external}>
-            {google ? m.layerGoogle : m.layerOsm}
-          </Toggle>
-        </div>
+        {discovery && (
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <Toggle on={show.platform} onClick={() => setShow((v) => ({ ...v, platform: !v.platform }))} color={COLORS.none}>
+              {fmt(m.layerPlatform, { n: shops.length })}
+            </Toggle>
+            <Toggle on={show.own} onClick={() => setShow((v) => ({ ...v, own: !v.own }))} color={COLORS.own}>
+              {fmt(m.layerOwn, { n: own.length })}
+            </Toggle>
+            <Toggle on={show.external} onClick={() => setShow((v) => ({ ...v, external: !v.external }))} color={COLORS.external}>
+              {google ? m.layerGoogle : m.layerOsm}
+            </Toggle>
+          </div>
+        )}
 
-        <div className="flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
-          {google && (
+        {discovery && (
+          <div className="flex min-h-8 flex-wrap items-center gap-2 text-[13px]">
+            {google && (
+              <button
+                type="button"
+                onClick={searchGoogle}
+                disabled={zoom < GOOGLE_MIN_ZOOM || ext.state === "loading"}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-accent/40 bg-surface px-3 font-semibold text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted"
+              >
+                {ext.state === "loading" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}
+                {m.googleSearch}
+              </button>
+            )}
+            <span className={clsx("flex items-center gap-1.5", ext.state === "error" ? "text-danger" : "text-muted")}>
+              {!google && ext.state === "loading" && <Loader2 size={14} className="animate-spin" aria-hidden />}
+              {extNote}
+            </span>
             <button
               type="button"
-              onClick={searchGoogle}
-              disabled={zoom < GOOGLE_MIN_ZOOM || ext.state === "loading"}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-accent/40 bg-surface px-3 font-semibold text-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted"
+              onClick={startAdd}
+              className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3 font-semibold text-accent-fg shadow-[var(--c-glow)] hover:opacity-90"
             >
-              {ext.state === "loading" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />}
-              {m.googleSearch}
+              <Plus size={15} aria-hidden />
+              {m.add}
             </button>
-          )}
-          <span className={clsx("flex items-center gap-1.5", ext.state === "error" ? "text-danger" : "text-muted")}>
-            {!google && ext.state === "loading" && <Loader2 size={14} className="animate-spin" aria-hidden />}
-            {extNote}
-          </span>
-          <button
-            type="button"
-            onClick={startAdd}
-            className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3 font-semibold text-accent-fg shadow-[var(--c-glow)] hover:opacity-90"
-          >
-            <Plus size={15} aria-hidden />
-            {m.add}
-          </button>
-        </div>
+          </div>
+        )}
 
         <div className="relative">
           <div ref={box} role="region" aria-label={m.title} className="relative z-0 h-[min(70dvh,640px)] min-h-[380px] overflow-hidden rounded-2xl border border-line" />
@@ -357,10 +363,14 @@ export function ShopsMap({ shops, total, companyLink, googleKey }: { shops: MapS
           <Legend color={COLORS.active}>{m.statusActive}</Legend>
           <Legend color={COLORS.incoming}>{m.statusPending}</Legend>
           <Legend color={COLORS.none}>{m.statusNone}</Legend>
-          <Legend color={COLORS.own}>{m.legendOwn}</Legend>
-          <Legend color={COLORS.external} round>
-            {google ? m.legendGoogle : m.legendOsm}
-          </Legend>
+          {discovery && (
+            <>
+              <Legend color={COLORS.own}>{m.legendOwn}</Legend>
+              <Legend color={COLORS.external} round>
+                {google ? m.legendGoogle : m.legendOsm}
+              </Legend>
+            </>
+          )}
           <span>{fmt(m.noLocation, { n: Math.max(0, total - shops.length) })}</span>
         </div>
         {google && <p className="text-[12px] text-muted">{m.googleNote}</p>}
