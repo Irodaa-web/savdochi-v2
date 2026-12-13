@@ -6,7 +6,7 @@ export type LatLng = { lat: number; lng: number };
 export type Box = { s: number; w: number; n: number; e: number };
 export type LayerId = "platform" | "own" | "external";
 export type MarkerShape = "pin" | "dot" | "square" | "draft";
-export type MarkerSpec = { id: string; lat: number; lng: number; title: string; color: string; shape: MarkerShape };
+export type MarkerSpec = { id: string; lat: number; lng: number; title: string; color: string; shape: MarkerShape; /** Belgi ichidagi raqam (masalan, yetkazish tartibi). */ label?: string };
 
 /** Platformada ro'yxatdan o'tmagan do'kon: OpenStreetMap yoki Google Maps'dan. */
 export type ExternalShop = {
@@ -46,13 +46,17 @@ export interface MapEngine {
 export const TASHKENT: LatLng = { lat: 41.3111, lng: 69.2797 };
 
 /** Belgi rasmi (SVG): ikkala dvigatelda bir xil ko'rinadi. */
-export function markerSvg(shape: MarkerShape, color: string): { svg: string; w: number; h: number; ax: number; ay: number } {
+export function markerSvg(shape: MarkerShape, color: string, label?: string): { svg: string; w: number; h: number; ax: number; ay: number } {
   switch (shape) {
     case "pin":
     case "draft": {
       const fill = shape === "draft" ? "#e11d48" : color;
       return {
-        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34"><path d="M13 32.5S2 20.6 2 13a11 11 0 0 1 22 0c0 7.6-11 19.5-11 19.5z" fill="${fill}" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="4.2" fill="#fff"/></svg>`,
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34"><path d="M13 32.5S2 20.6 2 13a11 11 0 0 1 22 0c0 7.6-11 19.5-11 19.5z" fill="${fill}" stroke="#fff" stroke-width="2"/>${
+          label
+            ? `<text x="13" y="17" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${label.length > 2 ? 9 : 11}" font-weight="700" fill="#fff">${label.replace(/[^\w]/g, "")}</text>`
+            : `<circle cx="13" cy="13" r="4.2" fill="#fff"/>`
+        }</svg>`,
         w: 26,
         h: 34,
         ax: 13,

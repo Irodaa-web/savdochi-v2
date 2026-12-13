@@ -33,6 +33,8 @@ export const NOTIFICATION_TYPES = [
   "inactivityWarning",
   "inactivityFinal",
   "profileIncomplete",
+  "locationMissing",
+  "partnerAnnouncement",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

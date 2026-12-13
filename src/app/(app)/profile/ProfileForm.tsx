@@ -99,7 +99,7 @@ export function ProfileForm({ profile }: { profile: ProfileView }) {
           <TextField label={t.profile.about} value={form.about} onChange={set("about")} maxLength={1000} placeholder={isSeller ? t.profile.aboutSeller : t.profile.aboutBuyer} />
         </div>
         {!isSeller && (
-          <div className="sm:col-span-2">
+          <div id="location" className="scroll-mt-24 sm:col-span-2">
             <LocationField value={point} onChange={setPoint} />
           </div>
         )}

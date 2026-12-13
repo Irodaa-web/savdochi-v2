@@ -52,6 +52,8 @@ export interface UserDoc {
   phoneVerifiedAt?: Date | null;
   /** Kompaniya profili to'liq emasligi haqida oxirgi eslatma (haftada ko'pi bilan bir marta). */
   profileReminderAt?: Date | null;
+  /** Do'kon: "joylashuvingizni belgilang" eslatmasi oxirgi marta qachon yuborilgan. */
+  locationReminderAt?: Date | null;
   /** Nofaollik ogohlantirishlari qachon yuborilgani — takror yuborilmasligi uchun. */
   inactivity: { warned12At: Date | null; warned14At: Date | null };
   locale: "uz" | "ru" | "en";
@@ -141,6 +143,7 @@ const userSchema = new Schema<UserDoc>(
     inactiveAt: { type: Date, default: null },
     phoneVerifiedAt: { type: Date, default: null },
     profileReminderAt: { type: Date, default: null },
+    locationReminderAt: { type: Date, default: null },
     inactivity: {
       warned12At: { type: Date, default: null },
       warned14At: { type: Date, default: null },

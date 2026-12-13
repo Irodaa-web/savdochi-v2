@@ -1,5 +1,7 @@
+import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { StatusPill } from "@/components/orders/StatusPill";
 import { Welcome } from "@/components/Welcome";
 import { Card, Stat } from "@/components/ui/Card";
@@ -9,6 +11,8 @@ import { requireUser } from "@/lib/auth/guard";
 import { formatAmount } from "@/lib/catalog";
 import { listDebts } from "@/server/debts";
 import { listOrders } from "@/server/orders";
+import { getProfile } from "@/server/profile";
+import { remindMissingLocation } from "@/server/profileReminder";
 import { listMyStock } from "@/server/stock";
 
 /**
@@ -20,13 +24,29 @@ export default async function Home() {
   if (user.role === "seller") redirect("/dashboard");
   const locale = await getLocale();
   const t = getDictionary(locale);
-  const [debts, open, stock] = await Promise.all([listDebts(user), listOrders(user, { status: "open", limit: 4 }), listMyStock(user.id)]);
+  const [debts, open, stock, profile] = await Promise.all([listDebts(user), listOrders(user, { status: "open", limit: 4 }), listMyStock(user.id), getProfile(user.id)]);
+  // Kompaniyalar xaritasida faqat joylashuvi belgilangan do'konlar ko'rinadi.
+  const noLocation = profile ? profile.profile.lat == null || profile.profile.lng == null : false;
+  if (noLocation) after(() => remindMissingLocation(user.id));
   const low = stock.filter((r) => r.low).slice(0, 5);
   const units = t.units as Record<string, string>;
 
   return (
     <div className="flex flex-col gap-6">
       <Welcome user={user} />
+
+      {noLocation && (
+        <Link href="/profile#location" className="glass-card flex items-center gap-3 rounded-2xl border-accent/30 p-4 transition-colors hover:border-accent/60">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+            <MapPin size={20} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-[14px]">{t.home.locationTitle}</b>
+            <span className="text-[13px] text-muted">{t.home.locationText}</span>
+          </span>
+          <span className="shrink-0 text-[13px] font-semibold text-accent">{t.home.locationAction}</span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label={t.debts.outstanding} value={formatAmount(debts.totalOutstanding)} href="/debts" />

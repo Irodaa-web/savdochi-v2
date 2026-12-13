@@ -16,8 +16,8 @@ export async function createLeafletEngine(el: HTMLElement): Promise<MapEngine> {
   const zIndex: Record<LayerId, number> = { external: 0, own: 500, platform: 1000 };
   let draft: Leaflet.Marker | null = null;
 
-  const icon = (shape: Parameters<typeof markerSvg>[0], color: string) => {
-    const s = markerSvg(shape, color);
+  const icon = (shape: Parameters<typeof markerSvg>[0], color: string, label?: string) => {
+    const s = markerSvg(shape, color, label);
     return L.divIcon({ className: "", html: s.svg, iconSize: [s.w, s.h], iconAnchor: [s.ax, s.ay] });
   };
 
@@ -26,7 +26,7 @@ export async function createLeafletEngine(el: HTMLElement): Promise<MapEngine> {
     setMarkers(layer, markers, onClick) {
       layers[layer].clearLayers();
       for (const m of markers) {
-        L.marker([m.lat, m.lng], { icon: icon(m.shape, m.color), title: m.title, zIndexOffset: zIndex[layer] })
+        L.marker([m.lat, m.lng], { icon: icon(m.shape, m.color, m.label), title: m.title, zIndexOffset: zIndex[layer] })
           .on("click", () => onClick(m.id))
           .addTo(layers[layer]);
       }

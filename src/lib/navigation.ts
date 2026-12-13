@@ -50,9 +50,9 @@ export const sidebarNav: Record<Role, SideGroup[]> = {
     {
       title: (t) => t.navMenu.groupMain,
       items: [
-        { href: "/dashboard", Icon: LayoutDashboard, label: (t) => t.nav.dashboard },
+        { href: "/dashboard", Icon: LayoutDashboard, label: (t) => t.nav.dashboard, also: ["/map"] },
         { href: "/analytics", Icon: ChartColumn, label: (t) => t.navMenu.analytics },
-        { href: "/orders", Icon: ClipboardList, label: (t) => t.nav.orders, badge: "orders" }, // holat filtrlari buyurtmalar sahifasida
+        { href: "/orders", Icon: ClipboardList, label: (t) => t.nav.orders, badge: "orders", also: ["/deliveries"] }, // holat filtrlari buyurtmalar sahifasida
         { href: "/products", Icon: Package, label: (t) => t.nav.products },
       ],
     },
