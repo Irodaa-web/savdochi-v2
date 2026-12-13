@@ -243,7 +243,7 @@ export async function handleUpdate(update: Update): Promise<void> {
 }
 
 /** Hisob haqidagi xizmat xabarlari — tarifdan qat'i nazar Telegram va telefonga (push) boradi. */
-export const SERVICE_TYPES = new Set<NotificationType>(["planChanged", "planGift", "verified", "verificationRejected", "ticketReply", "inactivityWarning", "inactivityFinal", "productHidden", "productRestored", "profileIncomplete"]);
+export const SERVICE_TYPES = new Set<NotificationType>(["planChanged", "planGift", "verified", "verificationRejected", "ticketReply", "inactivityWarning", "inactivityFinal", "productHidden", "productRestored", "profileIncomplete", "locationMissing"]);
 
 /** Bildirishnoma matni (saytdagi menyu bilan bir xil) — Telegram va push uchun. */
 export { notificationText } from "@/lib/notificationText";

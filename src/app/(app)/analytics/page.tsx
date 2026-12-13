@@ -13,11 +13,13 @@ import { requireUser } from "@/lib/auth/guard";
 import { planHas } from "@/lib/plans";
 import { PlanLocked } from "@/components/plans/PlanLocked";
 import { formatAmount } from "@/lib/catalog";
+import { AnnounceButton } from "@/components/analytics/AnnounceButton";
 import { ShopList } from "@/components/analytics/ShopList";
 import { ShopPanel } from "@/components/analytics/ShopPanel";
 import { BuyerOrderTabs } from "@/components/orders/BuyerOrderTabs";
 import { TopProductsList } from "@/components/dashboard/TopProductsList";
 import { buyerAnalytics, change, PERIODS, periodOf, rangeFor, sellerAnalytics, type Period, type TrendPoint } from "@/server/analytics";
+import { announceProducts } from "@/server/announce";
 import { listSellerProducts } from "@/server/products";
 import { topSellingProducts } from "@/server/reports";
 import { sellerShops } from "@/server/sellerShops";
@@ -95,11 +97,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const locked = !planHas(user.plan, "analytics");
   const shopId = sp.shop && /^[a-f0-9]{24}$/.test(sp.shop) ? sp.shop : null;
   const { since } = rangeFor(period);
-  const [r, shops, products, top] = await Promise.all([
+  const [r, shops, products, top, options] = await Promise.all([
     locked ? null : sellerAnalytics(user.id, period),
     sellerShops(user, since),
     locked ? [] : listSellerProducts(user.id),
     locked ? [] : topSellingProducts(user.id, period, 6),
+    announceProducts(user.id),
   ]);
   const closeHref = period === 30 ? "/analytics" : `/analytics?period=${period}`;
   const units = t.units as Record<string, string>;
@@ -110,10 +113,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <Store size={18} aria-hidden />
           {t.shops.title}
         </h2>
-        <Link href="/map" className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline">
-          <MapPin size={14} aria-hidden />
-          {t.shops.mapLink}
-        </Link>
+        <div className="flex items-center gap-3">
+          <AnnounceButton partners={shops.filter((x) => x.status === "active").length} products={options} />
+          <Link href="/map" className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline">
+            <MapPin size={14} aria-hidden />
+            {t.shops.mapLink}
+          </Link>
+        </div>
       </div>
       <dl className="grid grid-cols-3 divide-x divide-line rounded-xl bg-surface-2/60 py-2.5 text-center">
         {(

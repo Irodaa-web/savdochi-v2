@@ -37,6 +37,10 @@ export default async function ProductsPage() {
   const full = atLimit(limit, products.length);
   const addButton = (
     <div className="flex flex-wrap items-center gap-2">
+      <LinkButton href="/print/pricelist" variant="secondary">
+        <FileText size={16} aria-hidden />
+        {t.priceList.button}
+      </LinkButton>
       {excel ? (
         <>
           <LinkButton href="/products/import" variant="secondary">

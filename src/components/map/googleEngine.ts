@@ -89,8 +89,8 @@ export async function createGoogleEngine(el: HTMLElement, key: string, language:
   const listeners: google.maps.MapsEventListener[] = [];
   let draft: google.maps.Marker | null = null;
 
-  const icon = (shape: Parameters<typeof markerSvg>[0], color: string): google.maps.Icon => {
-    const s = markerSvg(shape, color);
+  const icon = (shape: Parameters<typeof markerSvg>[0], color: string, label?: string): google.maps.Icon => {
+    const s = markerSvg(shape, color, label);
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(s.svg)}`, scaledSize: new Size(s.w, s.h), anchor: new Point(s.ax, s.ay) };
   };
 
@@ -102,7 +102,7 @@ export async function createGoogleEngine(el: HTMLElement, key: string, language:
     setMarkers(layer, list, onClick) {
       for (const m of markers[layer]) m.setMap(null);
       markers[layer] = list.map((m) => {
-        const marker = new Marker({ position: { lat: m.lat, lng: m.lng }, map, title: m.title, icon: icon(m.shape, m.color), zIndex: zIndex[layer], visible: visible[layer] });
+        const marker = new Marker({ position: { lat: m.lat, lng: m.lng }, map, title: m.title, icon: icon(m.shape, m.color, m.label), zIndex: zIndex[layer], visible: visible[layer] });
         marker.addListener("click", () => onClick(m.id));
         return marker;
       });
