@@ -14,7 +14,7 @@ export default async function DeliveriesPage() {
   return (
     <section className="flex flex-col gap-5">
       <PageTitle lead={t.deliveries.lead}>{t.deliveries.title}</PageTitle>
-      <DeliveriesMap stops={stops} today={today} tomorrow={tomorrow} />
+      <DeliveriesMap stops={stops} today={today} tomorrow={tomorrow} yandexKey={process.env.YANDEX_MAPS_API_KEY?.trim() || null} />
     </section>
   );
 }

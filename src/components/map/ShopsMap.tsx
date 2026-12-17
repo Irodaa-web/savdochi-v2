@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import clsx from "clsx";
-import { BadgeCheck, ExternalLink, Handshake, Loader2, MapPin, MessageSquare, Pencil, Phone, Plus, Search, Store, Trash2, X } from "lucide-react";
+import { BadgeCheck, ExternalLink, Handshake, Loader2, MapPin, MessageSquare, Navigation, Pencil, Phone, Plus, Search, Store, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,9 +10,12 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { fmt, useI18n } from "@/i18n/client";
 import { api } from "@/lib/apiClient";
+import { REGION_BOUNDS, UZBEKISTAN } from "@/lib/regionBounds";
+import { REGION_CODES, type RegionCode } from "@/lib/regions";
 import type { ShopLeadView } from "@/lib/shopLeads";
 import type { MapShop } from "@/server/shopsMap";
 import { distance, type ExternalShop, type LatLng, type MapEngine } from "./engine";
+import { RouteNavigator } from "./RouteNavigator";
 import { ShopLeadForm, type LeadDraft } from "./ShopLeadForm";
 
 type Selected = { type: "platform"; shop: MapShop } | { type: "external"; shop: ExternalShop } | { type: "own"; shop: ShopLeadView } | null;
@@ -29,13 +32,29 @@ const emptyDraft = (point: LatLng | null): LeadDraft => ({ name: "", kind: "gene
  * - kompaniyalar o'zi qo'shgan do'konlar (platforma bazasi — hammaga ko'rinadi);
  * - Google Maps do'konlari (kalit sozlangan bo'lsa, Google xaritasida) yoki OpenStreetMap do'konlari.
  */
-export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { shops: MapShop[]; total: number; companyLink: string; googleKey: string | null; discovery: boolean }) {
+export function ShopsMap({
+  shops,
+  total,
+  companyLink,
+  googleKey,
+  yandexKey,
+  discovery,
+}: {
+  shops: MapShop[];
+  total: number;
+  companyLink: string;
+  googleKey: string | null;
+  yandexKey: string | null;
+  discovery: boolean;
+}) {
   const { t, locale } = useI18n();
   const m = t.map;
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const [kind, setKind] = useState<"google" | "osm">(googleKey ? "google" : "osm");
+  const [kind, setKind] = useState<"yandex" | "google" | "osm">(yandexKey ? "yandex" : googleKey ? "google" : "osm");
+  const [region, setRegion] = useState<RegionCode | "all">("all");
+  const [routing, setRouting] = useState<{ stop: LatLng; title: string } | null>(null);
   const [engine, setEngine] = useState<MapEngine | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
   const [show, setShow] = useState({ platform: true, own: true, external: true });
@@ -61,12 +80,18 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
     const fallback = () => {
       if (!cancelled) setKind("osm");
     };
-    const create = kind === "google" && googleKey ? import("./googleEngine").then((g) => g.createGoogleEngine(el, googleKey, locale, fallback)) : import("./leafletEngine").then((l) => l.createLeafletEngine(el));
+    const create =
+      kind === "yandex" && yandexKey
+        ? import("./yandexEngine").then((y) => y.createYandexEngine(el, yandexKey, locale))
+        : kind === "google" && googleKey
+          ? import("./googleEngine").then((g) => g.createGoogleEngine(el, googleKey, locale, fallback))
+          : import("./leafletEngine").then((l) => l.createLeafletEngine(el));
     create
       .then((e) => {
         if (cancelled) return e.destroy();
         made = e;
-        e.fit(shops, 14);
+        // Avval butun O'zbekiston; viloyat tanlansa — o'sha hudud.
+        e.fitBox(UZBEKISTAN);
         setZoom(e.zoom());
         setEngine(e);
       })
@@ -147,7 +172,7 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
   useEffect(() => {
     engine?.setMarkers(
       "platform",
-      shopList.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.name, color: COLORS[s.status], shape: "pin" })),
+      shopList.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: s.name, color: COLORS[s.status], shape: "pin", avatar: { name: s.name, logo: s.logo }, pulse: s.status === "incoming" })),
       (id) => {
         const shop = shopList.find((s) => s.id === id);
         if (shop) setSelected({ type: "platform", shop });
@@ -190,8 +215,8 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
   // Telefonda panel xaritaning ostida: joy tanlanganda yoki do'kon bosilganda — panelga, joy tanlashda — xaritaga suriladi.
   const narrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
   useEffect(() => {
-    if (narrow() && (selected || draft?.point)) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [selected, draft?.point]);
+    if (narrow() && (selected || draft?.point || routing)) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selected, draft?.point, routing]);
   useEffect(() => {
     if (narrow() && picking) box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [picking]);
@@ -277,6 +302,28 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
     if (res.ok) router.push(`/chat?c=${res.data.id}`);
   }
 
+  const regionCounts = useMemo(() => {
+    const c = new Map<RegionCode, number>();
+    for (const s of shopList) c.set(s.region, (c.get(s.region) ?? 0) + 1);
+    return c;
+  }, [shopList]);
+  // Do'konlari ko'p viloyatlar oldinda, keyin qolganlari (ro'yxat tartibida).
+  const regionOrder = useMemo(() => [...REGION_CODES].sort((a, b) => (regionCounts.get(b) ?? 0) - (regionCounts.get(a) ?? 0)), [regionCounts]);
+  function pickRegion(code: RegionCode | "all") {
+    setRegion(code);
+    engine?.fitBox(code === "all" ? UZBEKISTAN : REGION_BOUNDS[code]);
+  }
+  /** Yo'l ko'rsatish: Yandex xaritasida — saytning o'zida; boshqa xaritada — Yandex Xaritalar havolasi. */
+  const directions = (p: LatLng, title: string) =>
+    engine?.route ? (
+      <Button type="button" variant="secondary" onClick={() => setRouting({ stop: p, title })}>
+        <Navigation size={16} aria-hidden />
+        {t.route.show}
+      </Button>
+    ) : (
+      <ExtLink href={`https://yandex.uz/maps/?rtext=~${p.lat},${p.lng}&rtt=auto`}>{t.route.openYandex}</ExtLink>
+    );
+
   const kinds = m.kinds as Record<string, string>;
   const kindLabel = (k: string) => kinds[k] ?? m.kinds.other;
   const statusLabel = { active: m.statusActive, incoming: m.statusIncoming, outgoing: m.statusOutgoing, none: m.statusNone } as const;
@@ -344,8 +391,35 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
           </div>
         )}
 
+        <nav aria-label={m.regionsLabel} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+          {(["all", ...regionOrder] as const).map((code) => {
+            const n = code === "all" ? shopList.length : (regionCounts.get(code) ?? 0);
+            const active = region === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => pickRegion(code)}
+                aria-pressed={active}
+                className={clsx(
+                  "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-all duration-200",
+                  active
+                    ? "border-transparent bg-gradient-to-r from-blue-600 via-indigo-500 to-sky-500 text-white shadow-[var(--c-glow)]"
+                    : n
+                      ? "border-line bg-[var(--c-glass-strong)] hover:-translate-y-0.5 hover:border-accent/40 hover:text-accent"
+                      : "border-line/60 bg-[var(--c-glass-strong)] text-muted hover:text-text",
+                )}
+              >
+                {code === "all" ? m.allRegions : t.regions[code]}
+                <span className={clsx("min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums", active ? "bg-white/20" : n ? "bg-accent-soft text-accent" : "bg-surface-2")}>{n}</span>
+              </button>
+            );
+          })}
+        </nav>
+        {region !== "all" && !regionCounts.get(region) && <p className="text-[13px] text-muted">{m.regionEmpty}</p>}
+
         <div className="relative">
-          <div ref={box} role="region" aria-label={m.title} className="relative z-0 h-[min(70dvh,640px)] min-h-[380px] overflow-hidden rounded-2xl border border-line" />
+          <div ref={box} data-map-root role="region" aria-label={m.title} className="relative z-0 h-[min(70dvh,640px)] min-h-[380px] overflow-hidden rounded-2xl border border-line" />
           {picking && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
               <span className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-text px-4 py-2 text-[13px] font-semibold text-surface shadow-[var(--c-shadow-lg)]">
@@ -377,8 +451,10 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
       </div>
 
       <aside ref={panel} className="glass-card flex scroll-mt-20 flex-col gap-3 self-start rounded-2xl p-5 lg:sticky lg:top-24" aria-live="polite">
-        {notice && !draft && <p className="rounded-xl bg-success-soft px-3 py-2 text-[13px] font-medium text-success">{notice}</p>}
-        {draft ? (
+        {notice && !draft && !routing && <p className="rounded-xl bg-success-soft px-3 py-2 text-[13px] font-medium text-success">{notice}</p>}
+        {routing && engine ? (
+          <RouteNavigator key={`${routing.stop.lat},${routing.stop.lng}`} engine={engine} stops={[routing.stop]} title={routing.title} onClose={() => setRouting(null)} />
+        ) : draft ? (
           <>
             {notice && <p className="text-[12px] text-danger">{notice}</p>}
             <ShopLeadForm
@@ -450,6 +526,7 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
                     <MessageSquare size={16} aria-hidden />
                     {t.chat.write}
                   </Button>
+                  {directions(selected.shop, selected.shop.name)}
                 </div>
               </>
             ) : (
@@ -465,6 +542,7 @@ export function ShopsMap({ shops, total, companyLink, googleKey, discovery }: { 
                       <ExtLink href={`https://www.google.com/maps/search/?api=1&query=${selected.shop.lat},${selected.shop.lng}`}>{m.openGoogle}</ExtLink>
                     </>
                   )}
+                  {directions(selected.shop, selected.shop.name || m.unnamed)}
                   <CopyInvite link={companyLink} label={m.copyInvite} done={m.copied} />
                   {selected.type === "own" && selected.shop.mine && (
                     <div className="flex gap-2 border-t border-line pt-3">

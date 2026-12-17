@@ -37,6 +37,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/web-push": "^3.6.4",
+    "@types/yandex-maps": "2.1.36",
     "eslint": "^9.39.5",
     "eslint-config-next": "15.5",
     "tailwindcss": "^4.1.0",
