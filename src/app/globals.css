@@ -79,7 +79,6 @@
     --c-btn-from: #6aa5ff;
     --c-btn-to: #4d8af5;
     --c-chart: #4682f0;
-  --c-chart-2: #e76624;
     --c-chart-2: #e76624;
     --c-chart-axis: #2c3b57;
     --c-danger: #ff8a80;
@@ -659,5 +658,163 @@ dialog[open].sheet-up {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+/* ——— Xarita belgilari (Yandex / Leaflet): avatar, guruh, mening joyim ——— */
+.sv-anchor {
+  position: absolute;
+}
+.sv-pin {
+  position: relative;
+  width: 44px;
+  height: 54px;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 8px 12px rgb(15 40 90 / 0.32));
+  animation: sv-drop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transition: transform 0.2s ease;
+}
+.sv-pin:hover,
+.sv-pin.is-selected {
+  transform: translateY(-4px) scale(1.1);
+}
+.sv-pin__face {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  left: 3px;
+  display: flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px var(--pin, #2563eb);
+  color: #fff;
+  font: 700 13px/1 var(--font-sans, system-ui), sans-serif;
+  letter-spacing: 0.02em;
+}
+.sv-pin__face img {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  object-fit: cover;
+}
+.sv-pin__tip {
+  position: absolute;
+  z-index: 1;
+  bottom: 3px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--pin, #2563eb);
+  transform: translateX(-50%) rotate(45deg);
+}
+.sv-pin__wave {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: var(--pin, #2563eb);
+  opacity: 0;
+}
+.sv-pin.is-pulse .sv-pin__wave {
+  animation: sv-wave 1.8s ease-out infinite;
+}
+.sv-cluster {
+  display: flex;
+  width: var(--size, 48px);
+  height: var(--size, 48px);
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 25%, #60a5fa, #2563eb 55%, #4f46e5);
+  box-shadow:
+    0 0 0 6px rgb(37 99 235 / 0.18),
+    0 12px 24px -8px rgb(37 99 235 / 0.75);
+  color: #fff;
+  cursor: pointer;
+  font: 800 15px/1 var(--font-sans, system-ui), sans-serif;
+  animation: sv-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transition: transform 0.2s ease;
+}
+.sv-cluster:hover {
+  transform: scale(1.1);
+}
+.sv-pop {
+  animation: sv-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.sv-me {
+  width: 22px;
+  height: 22px;
+  border: 4px solid #fff;
+  border-radius: 9999px;
+  background: #2563eb;
+  box-shadow: 0 0 0 0 rgb(37 99 235 / 0.55);
+  animation: sv-me 1.6s ease-out infinite;
+}
+@keyframes sv-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sv-wave {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+@keyframes sv-me {
+  to {
+    box-shadow: 0 0 0 16px rgb(37 99 235 / 0);
+  }
+}
+@keyframes sv-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sv-slide-up {
+  animation: sv-slide-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-pin,
+  .sv-cluster,
+  .sv-pop,
+  .sv-me,
+  .sv-slide-up,
+  .sv-pin.is-pulse .sv-pin__wave {
+    animation: none;
   }
 }

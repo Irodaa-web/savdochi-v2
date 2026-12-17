@@ -1,5 +1,5 @@
 import type * as Leaflet from "leaflet";
-import { markerSvg, TASHKENT, type Box, type ExternalShop, type LatLng, type LayerId, type MapEngine } from "./engine";
+import { markerSvg, pinHtml, TASHKENT, type Box, type ExternalShop, type LatLng, type LayerId, type MapEngine } from "./engine";
 
 const OVERPASS = "https://overpass-api.de/api/interpreter";
 /** Ulgurji savdo uchun qiziq do'kon turlari (OpenStreetMap "shop" teglari). */
@@ -26,7 +26,8 @@ export async function createLeafletEngine(el: HTMLElement): Promise<MapEngine> {
     setMarkers(layer, markers, onClick) {
       layers[layer].clearLayers();
       for (const m of markers) {
-        L.marker([m.lat, m.lng], { icon: icon(m.shape, m.color, m.label), title: m.title, zIndexOffset: zIndex[layer] })
+        const html = m.avatar ? L.divIcon({ className: "", html: pinHtml(m), iconSize: [44, 54], iconAnchor: [22, 52] }) : icon(m.shape, m.color, m.label);
+        L.marker([m.lat, m.lng], { icon: html, title: m.title, zIndexOffset: zIndex[layer] })
           .on("click", () => onClick(m.id))
           .addTo(layers[layer]);
       }
@@ -62,6 +63,12 @@ export async function createLeafletEngine(el: HTMLElement): Promise<MapEngine> {
     },
     panTo(p, zoom) {
       map.setView([p.lat, p.lng], zoom ?? map.getZoom());
+    },
+    fitBox(b) {
+      map.flyToBounds([
+        [b.s, b.w],
+        [b.n, b.e],
+      ], { duration: 0.6 });
     },
     destroy() {
       map.remove();

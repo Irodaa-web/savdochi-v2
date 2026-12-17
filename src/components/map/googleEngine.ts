@@ -149,6 +149,9 @@ export async function createGoogleEngine(el: HTMLElement, key: string, language:
         if ((map.getZoom() ?? 0) > maxZoom) map.setZoom(maxZoom);
       });
     },
+    fitBox(b) {
+      map.fitBounds({ south: b.s, west: b.w, north: b.n, east: b.e }, 24);
+    },
     panTo(p, zoom) {
       map.setCenter(p);
       if (zoom) map.setZoom(zoom);

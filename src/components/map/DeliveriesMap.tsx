@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import clsx from "clsx";
-import { ExternalLink, MapPinOff, Phone, Route } from "lucide-react";
+import { ExternalLink, MapPinOff, Navigation, Phone, Route } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmt, useI18n } from "@/i18n/client";
@@ -11,18 +11,20 @@ import { formatPhone } from "@/lib/phone";
 import { googleRouteUrl, orderRoute, routeKm, yandexRouteUrl } from "@/lib/route";
 import type { DeliveryStop } from "@/server/deliveries";
 import type { MapEngine } from "./engine";
+import { RouteNavigator } from "./RouteNavigator";
 
 type Tab = "all" | "today" | "tomorrow" | "noDay";
 const STATUS_COLOR: Record<string, string> = { new: "#2563eb", confirmed: "#16a34a", shipped: "#d97706" };
 
 /** Kompaniya: yetkazilishi kerak bo'lgan buyurtmalar xaritada — kun bo'yicha, taxminiy yo'nalish tartibi bilan. */
-export function DeliveriesMap({ stops, today, tomorrow }: { stops: DeliveryStop[]; today: string; tomorrow: string }) {
-  const { t } = useI18n();
+export function DeliveriesMap({ stops, today, tomorrow, yandexKey }: { stops: DeliveryStop[]; today: string; tomorrow: string; yandexKey: string | null }) {
+  const { t, locale } = useI18n();
   const d = t.deliveries;
   const box = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<MapEngine | null>(null);
   const [tab, setTab] = useState<Tab>(stops.some((s) => s.day === today) ? "today" : "all");
   const [active, setActive] = useState<string | null>(null);
+  const [navigating, setNavigating] = useState(false);
 
   const counts = {
     all: stops.length,
@@ -41,8 +43,10 @@ export function DeliveriesMap({ stops, today, tomorrow }: { stops: DeliveryStop[
     if (!el) return;
     let made: MapEngine | null = null;
     let cancelled = false;
-    void import("./leafletEngine").then(async ({ createLeafletEngine }) => {
-      const e = await createLeafletEngine(el);
+    // Yandex (kalit bo'lsa; marshrut saytning o'zida), ishlamasa yoki kalit yo'q bo'lsa — OpenStreetMap.
+    const leaflet = () => import("./leafletEngine").then(({ createLeafletEngine }) => createLeafletEngine(el));
+    const create = yandexKey ? import("./yandexEngine").then(({ createYandexEngine }) => createYandexEngine(el, yandexKey, locale)).catch(leaflet) : leaflet();
+    void create.then((e) => {
       if (cancelled) return e.destroy();
       made = e;
       setEngine(e);
@@ -51,7 +55,7 @@ export function DeliveriesMap({ stops, today, tomorrow }: { stops: DeliveryStop[
       cancelled = true;
       made?.destroy();
     };
-  }, []);
+  }, [yandexKey, locale]);
 
   useEffect(() => {
     if (!engine) return;
@@ -97,28 +101,43 @@ export function DeliveriesMap({ stops, today, tomorrow }: { stops: DeliveryStop[
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-3">
-          <div ref={box} role="region" aria-label={d.title} className="relative z-0 h-[min(65dvh,600px)] min-h-[340px] overflow-hidden rounded-2xl border border-line" />
+          <div ref={box} data-map-root role="region" aria-label={d.title} className="relative z-0 h-[min(65dvh,600px)] min-h-[340px] overflow-hidden rounded-2xl border border-line" />
           {route.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <Route size={15} className="text-accent" aria-hidden />
                 {route.length > 1 ? fmt(d.routeKm, { km: km.toFixed(1), n: route.length }) : fmt(d.stops, { n: route.length })}
               </span>
-              <a href={googleRouteUrl(route)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 font-semibold hover:border-accent/40 hover:text-accent">
-                <ExternalLink size={13} aria-hidden />
-                {d.openGoogle}
-              </a>
-              <a href={yandexRouteUrl(route)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 font-semibold hover:border-accent/40 hover:text-accent">
-                <ExternalLink size={13} aria-hidden />
-                {d.openYandex}
-              </a>
+              {engine?.route ? (
+                <button
+                  type="button"
+                  onClick={() => setNavigating(true)}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 via-indigo-500 to-sky-500 px-4 font-semibold text-white shadow-[var(--c-glow)] transition-transform hover:-translate-y-0.5"
+                >
+                  <Navigation size={14} aria-hidden />
+                  {t.route.deliveries}
+                </button>
+              ) : (
+                <>
+                  <a href={googleRouteUrl(route)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 font-semibold hover:border-accent/40 hover:text-accent">
+                    <ExternalLink size={13} aria-hidden />
+                    {d.openGoogle}
+                  </a>
+                  <a href={yandexRouteUrl(route)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 font-semibold hover:border-accent/40 hover:text-accent">
+                    <ExternalLink size={13} aria-hidden />
+                    {d.openYandex}
+                  </a>
+                </>
+              )}
             </div>
           )}
-          <p className="text-[12px] text-muted">{route.length > 10 ? `${d.routeHint} ${d.googleLimit}` : d.routeHint}</p>
+          <p className="text-[12px] text-muted">{route.length > 10 && !engine?.route ? `${d.routeHint} ${d.googleLimit}` : d.routeHint}</p>
         </div>
 
         <aside className="glass-card flex flex-col gap-3 self-start rounded-2xl p-4 lg:sticky lg:top-24">
-          {shown.length === 0 ? (
+          {navigating && engine ? (
+            <RouteNavigator engine={engine} stops={route.slice(0, 20)} title={fmt(t.route.deliveriesTitle, { n: Math.min(route.length, 20) })} onClose={() => setNavigating(false)} />
+          ) : shown.length === 0 ? (
             <p className="py-6 text-center text-[14px] text-muted">{d.empty}</p>
           ) : (
             <>

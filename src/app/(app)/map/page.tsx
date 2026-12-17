@@ -10,7 +10,8 @@ export const metadata = { title: "Do'konlar xaritasi" };
 /**
  * Kompaniya: do'konlar xaritasi — platformadagi do'konlar, kompaniyalar qo'shgan do'konlar va Google Maps
  * (GOOGLE_MAPS_API_KEY sozlangan bo'lsa) yoki OpenStreetMap do'konlari — yangi mijozlar topish uchun.
- * Kalit brauzerga beriladi: Google Cloud'da u faqat sayt manzili (HTTP referrer) bilan cheklangan bo'lishi kerak.
+ * Xarita: YANDEX_MAPS_API_KEY bo'lsa — Yandex (marshrut saytning o'zida), bo'lmasa — OpenStreetMap.
+ * Kalitlar brauzerga beriladi: ular faqat sayt manzili (HTTP Referer) bilan cheklangan bo'lishi kerak.
  */
 export default async function ShopsMapPage() {
   const user = await requireUser("seller");
@@ -20,7 +21,7 @@ export default async function ShopsMapPage() {
   return (
     <section className="flex flex-col gap-5">
       <PageTitle lead={discovery ? t.map.lead : t.map.leadPlatform}>{t.map.title}</PageTitle>
-      <ShopsMap shops={shops} total={total} companyLink={`/suppliers/${user.id}`} discovery={discovery} googleKey={discovery ? process.env.GOOGLE_MAPS_API_KEY?.trim() || null : null} />
+      <ShopsMap shops={shops} total={total} companyLink={`/suppliers/${user.id}`} discovery={discovery} googleKey={discovery ? process.env.GOOGLE_MAPS_API_KEY?.trim() || null : null} yandexKey={process.env.YANDEX_MAPS_API_KEY?.trim() || null} />
     </section>
   );
 }
